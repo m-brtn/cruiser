@@ -1,0 +1,202 @@
+# The wheelhouse, the three balcony rows and the pool courts.
+section isles
+windows off
+set cruise port
+set helm_hud 0
+set quality high
+set manual_graphics on
+set scale 1
+set aa taa
+set indirect gather
+set sun_shadows rt
+set shadow_rays 4
+set sky clear
+set clouds off
+set time_of_day 9.5
+set wind 0
+set swell 0
+until assets_loading == 0 60
+until bay_ready == 1 60
+set ships liner=ship-hesperine
+wait .4
+until ships_waiting == 0 60
+expect ship_ship-hesperine_here == 1
+expect sun_shadows == 1
+expect indirect == 5
+set drone -949.4890,28.70,-4960.2960,-34.0405,0.4775,41
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture face.png
+set drone -969.5748,28.00,-4979.3107,-3.0767,3.2718,48
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture watch.png
+set drone -987.0857,27.20,-4971.8260,16.5902,6.7826,45
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture wing.png
+set drone -986.2138,31.70,-4978.9316,6.4142,-17.9743,37
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture search.png
+set drone -953.5601,24.75,-5009.1966,-156.3879,23.2411,54
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture quay.png
+set drone -972.3755,28.53,-4988.2799,98.2332,-1.6697,68
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture helm.png
+set drone -1020.3162,23.75,-5022.2678,19.9321,-4.5399,52
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture rooms.png
+set drone -1020.8527,22.70,-5032.8872,66.4510,-6.4224,49
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture b.png
+set drone -1020.9043,25.15,-5032.2490,55.9595,0.8952,53
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture a.png
+set drone -989.2435,20.54,-5052.5509,-107.6001,-12.4142,51
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture c.png
+set drone -1017.8200,22.88,-5033.1499,-5.6983,-12.9183,68
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture inside.png
+set drone -1023.2695,40.50,-5051.6494,111.3672,-37.4680,48
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture court.png
+set drone -1014.7062,28.30,-5048.2626,116.8114,-1.6836,58
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture water.png
+set drone -1002.2422,28.40,-5041.9596,171.4229,-4.9146,58
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture bar.png
+set drone -1010.3003,29.30,-5035.3093,106.6078,-31.7415,58
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture spa.png
+set drone -1001.9275,28.10,-5053.9988,-169.0405,-10.6784,53
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture beds.png
+set drone -1020.3212,31.66,-5041.2111,147.6779,-14.6752,51
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture chairs.png
+set drone -1037.8810,37.00,-5059.8807,11.9646,-11.2248,44
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture hall.png
+set drone -1117.1359,44.00,-5162.0174,107.7257,-26.5586,46
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture terraces.png
+set time_of_day 17.1
+set drone -987.0857,27.20,-4971.8260,16.5902,6.7826,45
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture sun-wing.png
+set drone -1020.3162,23.75,-5022.2678,19.9321,-4.5399,52
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture sun-rooms.png
+set drone -1023.2695,40.50,-5051.6494,111.3672,-37.4680,48
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture sun-court.png
+set drone -1014.7062,28.30,-5048.2626,116.8114,-1.6836,58
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture sun-water.png
+set drone -997.5282,47.00,-4924.2234,5.7651,-16.5316,45
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture sun-overview.png
+set time_of_day 22
+set drone -987.0857,27.20,-4971.8260,16.5902,6.7826,45
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture night-wing.png
+set drone -1020.3162,23.75,-5022.2678,19.9321,-4.5399,52
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture night-rooms.png
+set drone -1023.2695,40.50,-5051.6494,111.3672,-37.4680,48
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture night-court.png
+set drone -1014.7062,28.30,-5048.2626,116.8114,-1.6836,58
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture night-water.png
+set drone -997.5282,47.00,-4924.2234,5.7651,-16.5316,45
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture night-overview.png
+quit

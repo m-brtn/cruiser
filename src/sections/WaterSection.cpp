@@ -4231,7 +4231,8 @@ public:
                 view.depthSlots -= site.shadowPools;
             }
             const bay::Ships::View ships{.eye = eye, .target = camera.target, .level = m_desc.level, .pixelScale = bayView(c).pixelScale,
-                                         .night = m_lampsOn, .dt = dt, .wind = [this](glm::vec3 p) { return windAt(p); }, .cut = cameraCut,
+                                         .night = m_lampsOn, .dt = dt, .wind = [this](glm::vec3 p) { return windAt(p); },
+                                         .rain = [this](glm::vec3 p) { return m_showering ? rainAt({p.x, p.z}) : screenRain(); }, .cut = cameraCut,
                                          .lampSlots = view.lampSlots, .mapped = view.depthSlots < slots};
             m_ships.update(*m_scans, ships, [this](glm::vec2 p) { return waterAt(p); });
             m_ships.light(*m_scene, ships);

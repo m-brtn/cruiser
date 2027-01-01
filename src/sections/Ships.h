@@ -51,6 +51,7 @@ public:
         bool night;
         float dt;         // 0 while the game waits
         std::function<glm::vec3(glm::vec3)> wind; // at a place, m/s, for her flags
+        std::function<float(glm::vec3)> rain;     // at the bridge, for the moving gear
         bool cut = false; // the eye has jumped
         int lampSlots = 35;
         bool mapped = false; // a place on shore uses the shadow maps of the lamps
@@ -98,6 +99,8 @@ public:
         std::vector<Member> members;
         std::vector<Member> wholes; // the far models, `reach` is where they begin
         std::vector<float> turned;     // of her joints
+        std::vector<float> phase;      // progress of a reciprocating drive
+        std::vector<std::uint8_t> changed; // its own movement or that of its parent
         std::vector<glm::mat4> joints; // in her frame
         struct Card {
             quench::render::InstanceId instance{};

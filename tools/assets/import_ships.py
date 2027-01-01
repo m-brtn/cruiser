@@ -469,13 +469,15 @@ def from_tables(pack, catalog):
         # What moves by itself: one or more members that are the same in every state. The rest waits in its place for a ship that works.
         joints, hangs = {}, {}
         for name, r in rig.items():
-            own = "rpm" in r or "rudder" in name
+            own = "rpm" in r or "rudder" in name or "stroke" in r
             if not own and all(other.get("parent") != name or "rpm" not in other for other in rig.values()):
                 continue
             j = dict(pivot=r["pivot"], axis=r["axis"])
             if "parent" in r:
                 j["parent"] = slug(r["parent"])
-            if "scanner" in name:
+            if "stroke" in r:
+                j.update(way="wipe", drive=[r[k] for k in ("stroke", "speed", "ramp", "reach")], levels=r["levels"])
+            elif "scanner" in name:
                 j["spin"] = r["rpm"]
             elif "rpm" in r:
                 j.update(way="shaft", spin=r["rpm"] / speed)
@@ -520,6 +522,10 @@ def from_tables(pack, catalog):
                     word = "working" if end == "port" else "stowed" if len(when) > 1 else "at-sea"
                     parts.append(dict(model=f"{key}-{word}", members=own, lights=light(e, 1), when=list(when), **near))
             for member, joint in hangs.items():
+                motion = joints[joint]
+                if motion.get("way") == "wipe":
+                    parts.append(dict(model="ship-" + member, members=[member], joint=joint, reach=motion["drive"][-1], levels=motion["levels"]))
+                    continue
                 largest = max(c["hi"][k] - c["lo"][k] for p in pack.index["meshes"][member] for c in p["lods"] if c for k in range(3))
                 parts.append(dict(model="ship-" + member, members=[member], joint=joint, reach=70 if member in below else round(200 * largest)))
             # What the maker gives by itself: bridges to the quay, her flags by day, a chain of lights on a night in port.
@@ -757,6 +763,8 @@ class Fleet:
                 turn = "slide" if j.get("slide") else j.get("way", "turn")
                 out.append(f"joint {name} {j.get('parent', '-')} {turn} {numbers(j['pivot'])} {numbers(j['axis'])} {digits(j.get('spin', 0))} "
                            f"{numbers([j.get('sea', 0), j.get('port', 0), j.get('anchor', j.get('sea', 0))])}")
+                if "drive" in j:
+                    out[-1] += " " + numbers(j["drive"])
             out += [self.part(p, joints, id_) for p in parts]
             if not h.get("boxes"):
                 self.fault(f"{id_}: no contact boxes")

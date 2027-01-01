@@ -88,6 +88,38 @@ glm::vec2 inSwell(const ShipPlan::Hull& h, float seconds, float height) {
     return most;
 }
 
+void bridgeWipers(const ShipPlan& ships) {
+    using Way = ShipPlan::Joint::Way;
+    for (const auto& hull : ships.hulls) {
+        if (hull.kind != "liner") continue;
+        check(std::ranges::count(hull.joints, Way::Wipe, &ShipPlan::Joint::way) == 31, "two wings and twenty-five forward panes");
+        for (const auto& j : hull.joints) {
+            if (j.way != Way::Wipe) continue;
+            const auto& w = j.wiper;
+            check(w.valid() && std::abs(j.axis.y) < .00001f && std::abs(glm::length(j.axis) - 1.f) < .00001f, "a horizontal drive");
+            check(w.offset(0) == 0 && w.offset(2) == 0 && std::abs(w.offset(1) - w.stroke) < .00001f, "the two stops");
+            const float beat = w.stroke / ((1.f - w.ramp) * w.speed);
+            float phase = 0;
+            check(w.advance(phase, 0, 5) == 0 && phase == 0, "parked in fine weather");
+            const float halfway = w.advance(phase, 1, beat * .25f);
+            check(std::abs(halfway - w.stroke * .5f) < .00001f, "the carriage crosses the middle at double speed in a storm");
+            check(std::abs(w.advance(phase, 1, 0) - halfway) < .00001f, "a pause holds the blade");
+            check(w.advance(phase, 0, beat * .3f) > halfway, "a passing shower ends while she still wipes outwards");
+            check(w.advance(phase, 0, beat * 1.25f) == 0 && phase == 0, "a last return ends at park");
+            for (float rain : {.1f, 1.f}) {
+                float last = 0;
+                for (int i = 0; i < 1200; ++i) {
+                    const float x = w.advance(phase, rain, 1.f / 120.f);
+                    check(x >= 0 && x <= w.stroke + 1e-6f && std::abs(x - last) <= w.speed * (1.f + rain) / 120.f + 1e-5f,
+                          "the carriage stays on the rail and within the belt speed");
+                    last = x;
+                }
+                check(w.advance(phase, 0, 2 * beat) == 0, "park after repeated turns");
+            }
+        }
+    }
+}
+
 void motion(const ShipPlan& ships) {
     const auto liner = hull("liner", 270, 32.2f, 7.9f, 40320, 1.96f), cat = hull("catamaran", 23.9f, 7.92f, .85f);
     const auto big = ShipMotion::of(liner), small = ShipMotion::of(cat);
@@ -285,6 +317,7 @@ void beside() {
 int main() {
     const auto ships = plan();
     motion(ships);
+    bridgeWipers(ships);
     berths();
     rope();
     quay("catamaran", 24, 8, 1.9f, 4, 4);

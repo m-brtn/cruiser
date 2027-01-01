@@ -220,6 +220,10 @@ void Ships::dress(std::string_view path, MaterialDesc& m, SurfaceId cloth) const
         m.waterLight = false;
         return;
     }
+    if (name == "Liner / Instruments") { // backlit by day too, independently of the cabin lamps
+        m.waterLight = false;
+        return;
+    }
     if (m.textures[3]) { // rows of windows, or the boards of a promenade under its lamps
         m.surface = m_surface;
         m.params[0] = {PictureKind, name.ends_with("Teak") ? Circuit::Passage : Circuit::Cabin, 1, 0};
@@ -537,7 +541,13 @@ bool Ships::turn(Ship& ship, const View& view) {
     if (joints.empty()) return false;
     const bool first = ship.joints.empty(), near = ship.away < 600.f;
     bool change = first;
-    if (first) ship.joints.resize(joints.size(), glm::mat4(1)), ship.turned.resize(joints.size());
+    if (first) {
+        ship.joints.resize(joints.size(), glm::mat4(1));
+        ship.turned.resize(joints.size());
+        ship.phase.resize(joints.size());
+        ship.changed.resize(joints.size());
+    }
+    std::optional<float> rain;
     for (std::size_t k = 0; k < joints.size(); ++k) {
         using Way = ShipPlan::Joint::Way;
         const auto& j = joints[k];
@@ -554,18 +564,29 @@ bool Ships::turn(Ship& ship, const View& view) {
             if (std::abs(rest - was) < .02f) rest = was;
             if (std::abs(rest - was) < 3.f) most = 3.f;
         }
-        if (spin != 0)
+        if (j.way == Way::Wipe) {
+            // One sample for the bridge. A berthed ship parks the blades. Beyond their last level no carriage moves.
+            const auto at = ship.world(j.pivot);
+            if (glm::distance(at, view.eye) * 900.f > (1.1f * j.wiper.reach + 2.f) * view.pixelScale) {
+                ship.phase[k] = ship.turned[k] = 0;
+            } else {
+                if (!rain) rain = ship.state == State::Sea && view.rain ? view.rain(at) : 0.f;
+                ship.turned[k] = j.wiper.advance(ship.phase[k], *rain, dt);
+            }
+        } else if (spin != 0)
             ship.turned[k] = near ? std::remainder(was + 6.f * spin * dt, 360.f) : was;
         else if (first || !near)
             ship.turned[k] = rest;
         else if (j.way != Way::Shaft)
             ship.turned[k] += glm::clamp(rest - was, -most, most);
-        change |= ship.turned[k] != was;
+        ship.changed[k] = first || ship.turned[k] != was || (j.parent >= 0 && ship.changed[std::size_t(j.parent)]);
+        change |= ship.changed[k];
     }
     if (!change) return false;
     for (std::size_t k = 0; k < joints.size(); ++k) { // a parent comes before its children
         const auto& j = joints[k];
-        const bool slides = j.way == ShipPlan::Joint::Way::Slide;
+        if (!ship.changed[k]) continue;
+        const bool slides = j.way == ShipPlan::Joint::Way::Slide || j.way == ShipPlan::Joint::Way::Wipe;
         auto own = glm::translate(glm::mat4(1), slides ? ship.turned[k] * j.axis : j.pivot);
         if (!slides) own = glm::translate(glm::rotate(own, glm::radians(ship.turned[k]), j.axis), -j.pivot);
         ship.joints[k] = j.parent < 0 ? own : ship.joints[std::size_t(j.parent)] * own;
@@ -635,6 +656,7 @@ void Ships::stream(SceneAssets& assets, Ship& ship, const View& view, bool switc
     ship.waved = moved;
     const float zoom = 900.f / view.pixelScale;
     const auto eye = inFrame(ship.pose, view.eye);
+    const auto changed = [&](int joint) { return turned && joint >= 0 && ship.changed[std::size_t(joint)]; };
     const auto place = [&](const Member& m) {
         if (m.lod < 0) return;
         const auto pose = ship.pose * (m.joint < 0 ? m.local : ship.joints[std::size_t(m.joint)] * m.local);
@@ -670,7 +692,7 @@ void Ships::stream(SceneAssets& assets, Ship& ship, const View& view, bool switc
             if (m.flag) {
                 fly(assets, ship, m, view);
             } else {
-                if (moved || (turned && m.joint >= 0)) place(m);
+                if (moved || changed(m.joint)) place(m);
                 if (switched) colour(m);
             }
     } else {
@@ -690,7 +712,7 @@ void Ships::stream(SceneAssets& assets, Ship& ship, const View& view, bool switc
                 fly(assets, ship, m, view);
                 continue;
             }
-            if (moved || (turned && m.joint >= 0)) place(m);
+            if (moved || changed(m.joint)) place(m);
             if (switched) colour(m);
         }
         if (waiting == before && stale)
@@ -713,7 +735,7 @@ void Ships::stream(SceneAssets& assets, Ship& ship, const View& view, bool switc
             scene.setVisible(card.instance, on);
             scene.setInstanceColor(card.instance, glm::vec4(1), {0, view.level, 1, float(ship.burning)});
         }
-        if (on && (moved || switched || lit != ship.lit || (turned && card.joint >= 0)))
+        if (on && (moved || switched || lit != ship.lit || changed(card.joint)))
             scene.setTransform(card.instance, card.joint < 0 ? ship.pose : ship.pose * ship.joints[std::size_t(card.joint)], view.cut);
     }
     ship.lit = lit;
@@ -1004,6 +1026,12 @@ std::optional<double> Ships::value(std::string_view name) const {
     if (what == "here") return ship->present;
     if (what == "lod") return ship->afar >= 0 ? 4 + ship->wholes[std::size_t(ship->afar)].lod : ship->lod();
     if (what == "parts") return double(std::ranges::count_if(ship->members, [](const Member& m) { return m.lod >= 0; }));
+    if (what == "wipers") {
+        int moving = 0;
+        for (std::size_t k = 0; k < ship->turned.size(); ++k)
+            if (ship->hull->joints[k].way == ShipPlan::Joint::Way::Wipe && ship->turned[k] > 0) ++moving;
+        return moving;
+    }
     if (what == "roll") return glm::degrees(ship->motion.at.x);
     if (what == "pitch") return glm::degrees(ship->motion.at.y);
     if (what == "heave") return ship->motion.at.z;
