@@ -687,6 +687,16 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_compile_definitions(bay_shelter_tests PRIVATE ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets_src" PLACES="${CRUISER_PORT}")
     target_link_libraries(bay_shelter_tests PRIVATE quench_render quench_physics quench_animation)
     add_test(NAME bay_shelter COMMAND bay_shelter_tests)
+    if(place_models)
+        add_executable(bay_surf_tests tests/BaySurfTests.cpp src/sections/BaySurf.cpp src/sections/BaySolids.cpp src/sections/BayShelter.cpp
+            src/sections/GreatBay.cpp ${site_ground} src/sections/BayWoods.cpp)
+        target_include_directories(bay_surf_tests PRIVATE src/sections src)
+        target_compile_definitions(bay_surf_tests PRIVATE ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets_src" PLACES="${CRUISER_PORT}"
+            MODELS="${raw_dir}")
+        target_link_libraries(bay_surf_tests PRIVATE quench_render quench_physics quench_animation)
+        add_dependencies(bay_surf_tests cruiser_leaves ${port_target})
+        add_test(NAME bay_surf COMMAND bay_surf_tests)
+    endif()
     add_executable(gull_flock_tests tests/GullFlockTests.cpp src/sections/GullFlock.cpp src/sections/GullCoast.cpp)
     target_include_directories(gull_flock_tests PRIVATE src/sections)
     target_link_libraries(gull_flock_tests PRIVATE quench_glm)
@@ -1033,7 +1043,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     endif()
     # The way in between the moles of the yard is there only with their plan.
     if(EXISTS "${CRUISER_PORT}/harbour/harbour.txt")
-        set(harbour_views isles_lee)
+        set(harbour_views isles_lee isles_surf)
     endif()
     foreach(view isles_squall isles_slam isles_glass_surge isles_glass_storm isles_free_flight isles_summits isles_traffic
                  isles_helm_chart isles_port isles_port_bed isles_port_night isles_port_horizon isles_port_contacts

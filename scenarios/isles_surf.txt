@@ -1,0 +1,86 @@
+# Surf on steep shores: the main arm of the yard's harbour in a breeze from the sea, a cliff in a storm, the cargo quay and
+# the open bay. The counts depend on the waves of the moment, so they are wide.
+section isles
+windows off
+set helm_hud 0
+set cruise yard
+set quality high
+set scale 1
+set aa taa
+set clouds off
+set sky trades
+set sea breeze
+set wind_from 100
+set swell_from 100
+set time_of_day 8.25
+until assets_loading == 0 120
+
+# The arm from a boat, 52 m off.
+set drone -2137.6,2.6,-2779.2,198.5,-1.8,56
+wait .3
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait 1.5
+mark surf_blows
+wait 6
+expect surf_places > 60
+expect d_surf_blows > 5
+expect surf_under_decks == 0
+until surf_bursts > 0 10
+wait .4
+capture mole.png
+# Its head from the air.
+set drone -2095.0,34.0,-2710.0,258.7,-26.4,45
+wait .3
+until bay_ready == 1 60
+wait 3
+until surf_bursts > 0 10
+wait .4
+capture head.png
+# Nothing of it without the switch.
+set surf 0
+wait .5
+expect surf_bursts == 0
+set surf 1
+
+# The west cliff in a storm with its own wind, by daylight.
+set departure Storm
+set time_of_day 16.5
+set drone 1956.5,2.6,-1666.7,43.6,0.5,56
+wait .3
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait 1.5
+mark surf_blows
+wait 6
+expect surf_places > 60
+expect d_surf_blows > 10
+until surf_bursts > 0 10
+wait .5
+capture cliff.png
+wait .5
+capture cliff_later.png
+
+# The cargo quay stands on piles. Nothing comes up through its paving.
+set departure Day
+set sea fresh
+set time_of_day 16.5
+set drone -727.5,2.6,-4690.8,115.8,-1.2,50
+wait .3
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait 4
+expect surf_under_decks == 0
+capture quay.png
+
+# The open bay has nothing to strike.
+set drone -100,5,-2500,20,-3,50
+wait .3
+until bay_ready == 1 60
+wait 3
+mark surf_blows
+wait 4
+expect d_surf_blows == 0
+expect surf_bursts == 0
+capture open.png
+quit
