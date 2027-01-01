@@ -158,6 +158,7 @@ void Site::light(SceneAssets& assets, const View& view, const Sight& sight) {
         const auto delta = lamp.desc.position - waterEye;
         const auto distance = glm::length(delta);
         lamp.target = view.night || lamp.shop ? 1.f - glm::smoothstep(.50f * lamp.cutoff, lamp.cutoff, distance) : 0.f;
+        if (lamp.dims) lamp.target *= view.dusk > .001f ? view.dusk : 0.f;
         if (sight && lamp.shop && lamp.target > 0.f) lamp.target *= sight(lamp, waterEye);
         if (lamp.target == 0.f) continue;
         const auto ahead = glm::dot(delta, forward) + lamp.desc.range;

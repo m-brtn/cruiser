@@ -1,4 +1,4 @@
-# Lamps, glare and windows of the port at night. Both places in the bay share the lamps and the shadow maps.
+# The port at night. Its steady lamps are one baked field of light (PortNight.h), the lamps of the renderer are shared with the yard.
 section isles
 windows off
 set cruise port
@@ -10,12 +10,13 @@ set shadow_size 2048
 set cascades 3
 set sky clear
 set clouds off
-set time_of_day 22.2
+set time_of_day 22.3
 set wind_from 100
 set wind 4
 set swell .1
 until assets_loading == 0 60
-set drone -800.74,14,-4799.71,130.00,-3.78,60
+# The old quay from eye height: sodium here, white light behind it.
+set drone -715.69,5,-4807.871,151.838,0.636,35.98
 wait .35
 until bay_ready == 1 60
 until assets_loading == 0 60
@@ -23,15 +24,17 @@ wait .5
 expect port_pools < 36
 expect port_shadow_pools < 5
 capture quay.png
-set drone -639.59,4.3,-4620.23,145.32,0.61,60
+# Under the gantry, the brightest place. It stays short of white.
+set drone -585.18,5.00,-4554.44,182.35,6.78,50
 wait .35
 until bay_ready == 1 60
 until assets_loading == 0 60
 wait .5
 expect port_pools < 36
 expect port_shadow_pools < 5
-capture deck.png
-set drone -575.59,5,-4575.82,17.49,0.00,60
+capture crane.png
+# Lit flanks of the stacks, and their backs.
+set drone -550.99,4.40,-4625.68,111.69,-0.39,45
 wait .35
 until bay_ready == 1 60
 until assets_loading == 0 60
@@ -39,7 +42,35 @@ wait .5
 expect port_pools < 36
 expect port_shadow_pools < 5
 capture stacks.png
-set drone -1327.16,330,-4943.17,101.29,-23.98,58
+# The town, where small lamps near the eye are lights of their own.
+set drone -784.396,4,-5119.327,134.669,0,35.98
+wait .35
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .5
+expect port_pools < 36
+expect port_shadow_pools < 5
+capture lantern.png
+# Grass, trees and the road beside the lit paving.
+set drone -459.21,9.00,-4977.71,192.21,-3.17,50
+wait .35
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .5
+expect port_pools < 36
+expect port_shadow_pools < 5
+capture verge.png
+# From a boat, 600 m off, with the streaks in the water.
+set drone -1211.289,2.2,-4409.9,56.365,1.117,35.98
+wait .35
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .5
+expect port_pools < 36
+expect port_shadow_pools < 5
+capture boat.png
+# From the air, with the black hills around.
+set drone -828.217,170,-4240.916,24.532,-16.268,35.98
 wait .35
 until bay_ready == 1 60
 until assets_loading == 0 60
@@ -47,12 +78,25 @@ wait .5
 expect port_pools < 36
 expect port_shadow_pools < 5
 capture air.png
-set drone -966.50,3,-4523.94,63.96,0.35,55
+# Across the bay, 1.5 km off: the far models take the same light.
+set drone -2061.778,3,-4328.24,70.075,0.692,23.14
 wait .35
 until bay_ready == 1 60
 until assets_loading == 0 60
 wait .5
 expect port_pools < 36
 expect port_shadow_pools < 5
-capture sea.png
+capture far.png
+# Four degrees of sun under the horizon: the yards begin to stand out.
+set time_of_day 18.25
+wait .5
+capture dusk.png
+# The departure Sunset. The lamps are on and light nothing beside the sun.
+set time_of_day 17.75
+set drone -828.217,170,-4240.916,24.532,-16.268,35.98
+wait .35
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .5
+capture sunset.png
 quit

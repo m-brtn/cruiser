@@ -45,12 +45,12 @@ PortLamps portLamps(Texture2D<float4> field, SamplerState fieldSampler, float3 p
 float3 portTurned(float3 way) { return float3(dot(way, portAxis()), way.y, dot(way, portAcross())); }
 
 void portNight(inout QuenchSurface s, QuenchSurfaceInput i) {
-    const float gain = quenchMaterial.params[0].z;
-    [branch] if (i.custom.x < .5 || gain == 0.) return;
+    const float side = quenchMaterial.params[0].z, gain = abs(side) * bayDusk();
+    [branch] if (i.custom.x < .5 || gain < 1e-4) return;
     const float2 plan = portPlan(i.world);
     const float3 place = float3(plan.x, i.world.y, plan.y) + .3 * portTurned(i.normal);
     PortLamps l;
-    [branch] if (gain > 0.) l = portLamps(quenchTexture3, quenchSampler3, place);
+    [branch] if (side > 0.) l = portLamps(quenchTexture3, quenchSampler3, place);
     else l = portLamps(quenchTexture1, quenchSampler1, place);
     // A small lamp comes in as the field gives way, over the same metres (Site::light).
     const float reach = quenchMaterial.params[0].w;
@@ -75,5 +75,5 @@ void portNight(inout QuenchSurface s, QuenchSurfaceInput i) {
     float open = s.occlusion;
     [branch] if ((uint(quenchFrame.options.w) & 2u) != 0u)
         open *= quenchRayMask.SampleLevel(quenchRayMaskSampler, i.pixel * quenchFrame.screen.zw, 0.).a;
-    s.emissive += light * lerp(float3(.827, 1.031, 1.199), float3(1.792, .842, .233), l.warm) * (abs(gain) * open / 3.14159265);
+    s.emissive += light * lerp(float3(.827, 1.031, 1.199), float3(1.792, .842, .233), l.warm) * (gain * open / 3.14159265);
 }

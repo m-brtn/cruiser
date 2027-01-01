@@ -46,7 +46,8 @@ Site::Lamp lampOf(Scene& scene, const Frame& frame, const PortNight::Lamp& l) {
                      .highlightRange = l.seen,
                      .highlightRadiance = mast ? PortNight::gain * l.shine / (glm::pi<float>() * l.radius * l.radius) * colour : 8.f * colour},
             .cutoff = l.cutoff,
-            .fill = mast ? 1e-9f * l.shine : std::sqrt(std::sqrt(power))}; // the brightest masts take what slots the small ones leave
+            .fill = mast ? 1e-9f * l.shine : std::sqrt(std::sqrt(power)), // the brightest masts take what slots the small ones leave
+            .dims = true};
 }
 } // namespace
 
@@ -105,8 +106,8 @@ Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface) {
                                 .share = w.share});
     }
     glm::vec2 low(1e9f), high(-1e9f);
-    // A light field holds all of these lamps and says itself which of them burn near the eye.
-    for (const auto& l : m_night ? std::span<const SitePlan::Lamp>{} : std::span(plan.lamps)) {
+    for (const auto& l : plan.lamps) {
+        if (m_night) continue; // the field has its light and says itself which lamps burn near the eye
         const auto at = frame.world(l.at);
         low = glm::min(low, glm::vec2(at.x, at.z)), high = glm::max(high, glm::vec2(at.x, at.z));
         const bool spot = l.beam != glm::vec3(0);

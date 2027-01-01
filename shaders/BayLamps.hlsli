@@ -1,12 +1,12 @@
-#ifndef CRUISER_BAY_LAMPS_HLSLI
-#define CRUISER_BAY_LAMPS_HLSLI
 // The lamps of the port on the land and the plants around it: the third channel of the map of the plants
-// (GreatBay::lamplight), coded like the light field of the port (PortNight.h). It is empty by day, when a shader that has
-// no other use for the map does not look at it. Include after quench/Surface.hlsli.
+// (GreatBay::lamplight), coded like the light field of the port (PortNight.h). Include after quench/Surface.hlsli, once in a shader:
+// without a guard, because each surface of the ray hits needs its own copy.
 
-bool bayDark() { return quenchFrame.sunColor.g < 0.4 || quenchFrame.sunDir.y < 0.16; }
+// How much the lamps count beside the daylight (PortNight::dusk): all of it by night, next to nothing from sunset on. The engine
+// says whether the moon is up.
+float bayDusk() { return quenchFrame.sunGlow.w > .5 ? 1. : saturate(exp(-.8 * (degrees(quenchFrame.sunDir.y) + 6.))); }
+bool bayDark() { return bayDusk() > .001; }
 
-// What a surface sends back of it, before its colour: 400 lx at a code of one, by PortNight::gain. The map has no room for
-// colours, so this is the mean of sodium and white.
-float3 bayLamplight(float code) { return (400.0 * 0.12 / 3.14159265) * code * code * code * float3(1.31, 0.94, 0.72); }
-#endif
+// What a white surface sends back of it: PortNight::brightest at a code of one. The map has no room for colours, so this is the mean of
+// sodium and white.
+float3 bayLamplight(float code) { return 15. * bayDusk() * code * code * code * float3(1.31, .94, .72); }

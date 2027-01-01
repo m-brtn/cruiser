@@ -907,6 +907,15 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - The yard and the port share [Site](src/sections/Site.h). After a change there compare the yard with the state before it, on captures
   of the same frame, and run `isles_yard`, `isles_yard_contacts`, `isles_yard_mooring` and the `isles_port` scenarios.
 - Both share 35 lamps and four local shadow maps. A lamp of the port follows from the lens on its model.
+- At night the steady lamps of the port are one baked field ([PortNight.h](src/sections/PortNight.h)). Never light a yard with more lights of
+  the renderer. After a change of the plan, the lamps or a model run `import_port.py`, which bakes again.
+- A new finish gets the field in `Port::finish`: in texture 3, or in texture 1 where the waves throw their light at it. One that needs all four
+  textures stays black at night. Look at it in rain too.
+- What moves cannot read the field. The bake hands it lights that look out over the edge of the quay (`PortNight::lamps`). A small lamp burns as such a light
+  near the eye and leaves the field there. Nothing may count twice: walk up to a lantern and watch its pool.
+- Judge the night from the quay, a boat, the air and 1.5 km, beside photographs of ports and beside the old yard. The hills stay black, the verge
+  beside lit paving does not. Change the brightness only through `PortNight::gain`. By day no pixel may change. Look at the departures Dawn
+  and Sunset too: their lamps are on, and the sun outshines them (`PortNight::dusk`). Run `port_night` and `isles_port_night`.
 - The ground is shaped only in memory (`SiteGround`). Run `port_site` after a change of the plan or the map. It names the place of each fault.
 - Check a finish at the port at 1 m, 30 m and 300 m. Stains, patches and tyre marks may not repeat, and shells at the waterline must not
   look like white leaves or eggs.

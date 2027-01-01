@@ -123,6 +123,19 @@ def turned(points, at, angle, pitch):
     return np.stack((at[0] + np.cos(a) * x + np.sin(a) * z, at[1] + y, at[2] - np.sin(a) * x + np.cos(a) * z), -1).astype("f")
 
 
+def plan_of(folder):
+    """The rows of the plan. What a ship brings along stands between "call <berth>" and "call -" and gets a star here: it takes the
+    light of the field and throws no shadow into it. Its lamps stay lights of the game."""
+    rows, star = [], ""
+    for line in beside(folder, ".txt").read_text().splitlines():
+        if line.strip() and not line.startswith("#"):
+            word, *values = line.split()
+            if word == "call":
+                star = "" if values[0] == "-" else "*"
+            rows.append([word + star, *values])
+    return rows
+
+
 def plan_rows(plan, word):
     return [list(map(float, row[1:])) for row in plan if row[0] == word]
 
@@ -157,7 +170,7 @@ def stand(folder, plan):
     """Every part of the plan at its third level: faces, how much light each gives back, and whether it throws a shadow."""
     models, colours, faces, tones, solid = {}, Colours(), [], [], []
     for row in plan:
-        if row[0] != "part" or row[1].endswith(("-glow", "-flag")):
+        if row[0].rstrip("*") != "part" or row[1].endswith(("-glow", "-flag")):
             continue
         name, values = row[1], list(map(float, row[2:10] + row[13:16]))
         if name not in models:
@@ -180,7 +193,7 @@ def stand(folder, plan):
             continue
         faces.append(turned(np.concatenate(models[name][0]), values[:3], values[3], values[7]))
         tones.append(np.concatenate(models[name][1]) @ LUMA * (np.array(values[8:11]) @ LUMA if len(values) == 11 else 1.))
-        solid.append(np.concatenate(models[name][2]))
+        solid.append(np.concatenate(models[name][2]) & (row[0] == "part"))
     return np.concatenate(faces), np.concatenate(tones).astype("f"), np.concatenate(solid)
 
 
@@ -461,7 +474,7 @@ def beside(folder, ending):
 
 def inputs(folder):
     """Fingerprint of all that decides the field but the map, whose hills only catch a little of the light."""
-    rows = [row for row in beside(folder, ".txt").read_text().splitlines() if row.startswith(("site", "part", "wharf", "berth"))]
+    rows = [row for row in beside(folder, ".txt").read_text().splitlines() if row.startswith(("site", "part", "call", "wharf", "berth"))]
     names = sorted({row.split()[1] for row in rows if row.startswith("part")})
     sum32 = zlib.crc32("\n".join(rows).encode(), VERSION)
     for file in (beside(folder, "-lights.txt"), *(f for n in names if (f := folder / f"{n}-lod2.glb").is_file())):
@@ -471,7 +484,7 @@ def inputs(folder):
 
 def rise(folder):
     """Models, lamps and samples: the same in every process."""
-    plan = [row.split() for row in beside(folder, ".txt").read_text().splitlines() if row.strip() and not row.startswith("#")]
+    plan = plan_of(folder)
     faces, tones, solid = stand(folder, plan)
     scene = EmbreeScene()
     TriangleMesh(scene, faces[solid].astype("f"))

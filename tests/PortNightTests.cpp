@@ -141,6 +141,9 @@ void byHand() {
     const auto light = field.read(between);
     check(std::abs(light.warm - 200 / 255.f) < .01f && std::abs(light.small - .2f) < .01f, "warmth and the part of the small lamps", light.warm);
     check(std::abs(glm::dot(PortNight::colour(.4f), glm::vec3(.2126f, .7152f, .0722f)) - 1) < .01f, "a colour has the luminance of one");
+    // The departures Dawn and Sunset have a sun over the horizon and the lamps on.
+    check(PortNight::dusk(false, 4.4f) < .001f && PortNight::dusk(true, 12.5f) == 1.f, "lamps light nothing beside the sun and everything at night");
+    check(std::abs(30 * PortNight::dusk(false, -4) / 7 - 1) < .3f, "at four degrees under the horizon a yard is no brighter than the sky makes it", PortNight::dusk(false, -4));
 
     // From one tile into the next nothing jumps.
     for (const float z : {36.3f, 47.7f})

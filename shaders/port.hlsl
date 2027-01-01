@@ -23,6 +23,7 @@ void portGlare(inout QuenchVertexIn v, InstanceData instance) {
 #if defined(QUENCH_STAGE_FRAGMENT)
 #include "SurfaceRelief.hlsli"
 #include "PortFinish.hlsli"
+#include "BayLamps.hlsli"
 #include "PortNight.hlsli"
 
 QuenchSurface portFinish(QuenchSurfaceInput i) {

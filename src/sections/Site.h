@@ -64,7 +64,8 @@ public:
         std::size_t shop = 0;
         bool key = false;
         float gain = 0, target = 0, weight = 0, rank = 0;
-        float lift = 1; // of the image in the water
+        float lift = 1;    // of the image in the water
+        bool dims = false; // gives way to the daylight, as a light field does (PortNight::dusk)
         bool shadow = false;
         int mark = -1; // whose rhythm it has
     };
@@ -97,6 +98,7 @@ public:
         int depthSlots; // shadow maps for lamps
         int lampSlots = 35; // of the renderer's lights, what another place in the bay has left
         double seconds = 0; // the clock of the section, which the flashing marks follow
+        float dusk = 1;     // how much a lamp counts that gives way to the daylight
     };
     // Share of a lamp that the eye can see past the walls around it.
     using Sight = std::function<float(const Lamp&, glm::vec3 eye)>;

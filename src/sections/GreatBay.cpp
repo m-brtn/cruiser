@@ -7,6 +7,7 @@
 #include <quench/core/Log.h>
 
 #include <glm/ext/matrix_transform.hpp>
+#include <glm/gtc/constants.hpp>
 
 #include <algorithm>
 #include <bit>
@@ -369,10 +370,11 @@ Result<void> GreatBay::init(SurfaceId ground, TextureId patterns, const View& vi
 }
 
 void GreatBay::lamplight(const Lamplight& land) {
+    const float scale = std::cbrt(PortNight::most * PortNight::gain / (glm::pi<float>() * PortNight::brightest));
     for (int z = 0; z < land.size.y; ++z)
         for (int x = 0; x < land.size.x; ++x) {
             const auto at = land.low + glm::ivec2(x, z);
-            const auto light = land.code[std::size_t(z * land.size.x + x)];
+            const auto light = std::uint8_t(std::min(255.f, std::round(scale * float(land.code[std::size_t(z * land.size.x + x)]))));
             if (light && at.x >= 0 && at.y >= 0 && at.x < m_survey->half && at.y < m_survey->half)
                 m_lamplight.push_back({std::uint32_t(at.y * m_survey->half + at.x), light});
         }

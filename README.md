@@ -1116,6 +1116,22 @@ cargo quay the bed falls as a slope of rock.
 At a berth of the small pier press **K** to make fast, as at the yard. In the free camera **Y** looks at the yard and at the port in
 turn. All places together use the same 35 lamps and four local shadow maps that the yard had, the nearest place first.
 
+At night all lamps of the port that burn steadily light it through one baked field, so the yards lie in even light and cost a few texture
+reads. The lamps stand in `port-lights.txt` beside the plan, one `flood` row for each head: place, beam, half angles, lumens and colour.
+[port_night.py](tools/assets/port_night.py) traces them over the models and writes `port.light`, which [PortNight.h](src/sections/PortNight.h)
+describes and [PortNight.hlsli](shaders/PortNight.hlsli) reads. `import_port.py` calls it after every change, which takes half a minute and needs
+[uv](https://docs.astral.sh/uv). `--check` tells whether the field belongs to the installed plan, lamps and models.
+
+- The ground, the trees and the grass around the port get their share through the third channel of the survey's map of the plants.
+- Masts and cranes light boats, ships and the sea as lights of the renderer that look out over the edge of the quay, and leave streaks in the water.
+  The bake chooses them. Small lamps near the eye are lights of the renderer too, with highlights and shadows, and the field gives way to them there.
+- Each part carries the light on its five sides for the rays of reflections, which cannot read the field.
+- The lamps give way to the daylight (`PortNight::dusk`): at sunset they light next to nothing, though their lenses glow, and from six degrees of sun
+  under the horizon on they count in full.
+- `PortNight::gain` is the one factor between lux and the night of the game. It is set by eye: 20 lx are a well-lit yard, 200 lx under the crane stay
+  short of white.
+- A place without such a file is lit by its `lamp` rows. With it the game leaves those rows out, and the bake stops if one of them has no `flood` row.
+
 Three more rows of the plan:
 
 - `flash <x> <y> <z> <tone> <strength> <period> <start> <on> [<off> <on>]...` makes the lens at that point flash. The times are seconds:
@@ -1140,8 +1156,8 @@ Import a new export with `python3 -B tools/assets/import_port.py ../saltmarsh/Li
 harbour. To try one without installing it, write it to another folder with `--dest <folder>/port` and configure with `-DCRUISER_PORT=<folder>`.
 A build without models has the ground alone. A folder without `port/port.txt` leaves the port out and keeps the map as it was drawn.
 
-Run `ctest --preset release -R '^(port_site|isles_port)'`. `port_site` checks the depths of the berths, the slopes, the plants that made
-room or came with the plan, and the rhythms of the marks over all places. The scenarios look at the port [by day](scenarios/isles_port.txt), [under water](scenarios/isles_port_bed.txt),
+Run `ctest --preset release -R '^(port_site|port_night|isles_port)'`. `port_site` checks the depths of the berths, the slopes, the plants that made
+room or came with the plan, and the rhythms of the marks over all places. `port_night` compares the field with a lamp worked out by hand. The scenarios look at the port [by day](scenarios/isles_port.txt), [under water](scenarios/isles_port_bed.txt),
 [at night](scenarios/isles_port_night.txt), [from across the bay](scenarios/isles_port_horizon.txt) and [on the charts](scenarios/isles_port_chart.txt).
 Two more drive a boat [into the quays](scenarios/isles_port_contacts.txt) and [moor her at the pier](scenarios/isles_port_mooring.txt).
 

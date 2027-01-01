@@ -27,7 +27,10 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/type_precision.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <memory>
 #include <span>
 #include <string_view>
@@ -43,7 +46,8 @@ struct Lamplight {
 class PortNight {
 public:
     static constexpr float most = 400.f;  // lx at 255
-    static constexpr float gain = .12f;   // from lux to the light of the scene at night, by eye (shaders/BayLamps.hlsli has it, too)
+    static inline const float gain = std::getenv("CRUISER_GAIN") ? float(std::atof(std::getenv("CRUISER_GAIN"))) : .08f; // TRIAL
+    static constexpr float brightest = 15.f; // light of the scene from white ground at 255 in the map of the plants (shaders/BayLamps.hlsli)
     static constexpr float offset = .3f;  // m from a face to the place where it asks for its light
     static constexpr int side = 16;       // cells of a tile
     static constexpr int across = 60;     // tiles in a row of the atlas
@@ -85,6 +89,9 @@ public:
 
     // Of a warmth, with a luminance of one.
     static glm::vec3 colour(float warm);
+    // How much the lamps count beside the light of the day. That falls by a factor of 2.2 with each degree of the sun, from some
+    // 400 lx at sunset to 3.4 lx at six degrees under the horizon (shaders/BayLamps.hlsli has the same).
+    static float dusk(bool night, float elevation) { return night ? 1.f : std::min(1.f, std::exp(-.8f * (elevation + 6.f))); }
 
     // What falls on the land round the port, for the map of the plants (GreatBay::lamplight). Coded like the field.
     Lamplight land;
