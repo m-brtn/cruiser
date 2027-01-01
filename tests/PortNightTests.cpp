@@ -2,6 +2,8 @@
 // shader reads it, then the installed field against the plan.
 #include "PortNight.h"
 
+#include <quench/weather/Weather.h>
+
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -144,6 +146,11 @@ void byHand() {
     // The departures Dawn and Sunset have a sun over the horizon and the lamps on.
     check(PortNight::dusk(false, 4.4f) < .001f && PortNight::dusk(true, 12.5f) == 1.f, "lamps light nothing beside the sun and everything at night");
     check(std::abs(30 * PortNight::dusk(false, -4) / 7 - 1) < .3f, "at four degrees under the horizon a yard is no brighter than the sky makes it", PortNight::dusk(false, -4));
+    // A clear night, and one of rain with the exposures that the game gives them.
+    const quench::weather::Weather clear({.coverage = 0}), rain({.coverage = 1, .type = quench::weather::CloudType::Stratus, .typeVariation = .1f, .precipitation = 1});
+    const float open = PortNight::eye(1.24f, clear, {0, 2, 0}, .35f), closed = PortNight::eye(2.7f, rain, {0, 2, 0}, .35f);
+    check(std::abs(open - 1) < .02f, "a clear night takes nothing from the lamps", open);
+    check(closed > .2f && closed < .27f, "the longer exposure of a night of rain does not reach the lamps", closed);
 
     // From one tile into the next nothing jumps.
     for (const float z : {36.3f, 47.7f})

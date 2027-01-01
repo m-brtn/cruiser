@@ -2,6 +2,7 @@
 
 #include <quench/core/FileSystem.h>
 #include <quench/core/Log.h>
+#include <quench/weather/Weather.h>
 
 #include <algorithm>
 #include <array>
@@ -187,5 +188,13 @@ float PortNight::around(glm::vec3 foot, glm::vec3 half, float angle) const {
         code = code * 16 + std::uint32_t(std::lround(15.f * std::cbrt(std::min(mean / most, 1.f))));
     }
     return float(code * 16 + std::uint32_t(std::lround(15.f * warm / sum)));
+}
+
+float PortNight::eye(float exposure, const quench::weather::Weather& weather, glm::vec3 camera, float adaptation) {
+    const auto above = weather.sample({camera.x, camera.z});
+    const float metre = glm::mix(.0163f, .036f, std::min(3.f * above.type, 1.f));
+    const float depth = std::min((weather.cloudTop(above.type) - weather.settings().cloudBase) * metre * (1.f + 1.6f * above.precipitation), 32.6f);
+    const float closed = std::pow(weather.coverAbove(camera, 6000.f), 1.2f) * (1.f - 1.f / (1.f + .27f * depth));
+    return std::min(1.f, 1.24f / exposure * std::pow(1.f - closed, adaptation));
 }
 } // namespace demo::bay

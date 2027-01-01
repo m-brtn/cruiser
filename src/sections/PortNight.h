@@ -30,11 +30,14 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <cstdlib>
 #include <memory>
 #include <span>
 #include <string_view>
 #include <vector>
+
+namespace quench::weather {
+class Weather;
+}
 
 namespace demo::bay {
 // A rectangle of the survey's map of the plants, 8 m to a texel.
@@ -46,7 +49,7 @@ struct Lamplight {
 class PortNight {
 public:
     static constexpr float most = 400.f;  // lx at 255
-    static inline const float gain = std::getenv("CRUISER_GAIN") ? float(std::atof(std::getenv("CRUISER_GAIN"))) : .08f; // TRIAL
+    static constexpr float gain = .08f;      // the one factor between lux and the light of the scene, set by eye beside photographs
     static constexpr float brightest = 15.f; // light of the scene from white ground at 255 in the map of the plants (shaders/BayLamps.hlsli)
     static constexpr float offset = .3f;  // m from a face to the place where it asks for its light
     static constexpr int side = 16;       // cells of a tile
@@ -92,6 +95,11 @@ public:
     // How much the lamps count beside the light of the day. That falls by a factor of 2.2 with each degree of the sun, from some
     // 400 lx at sunset to 3.4 lx at six degrees under the horizon (shaders/BayLamps.hlsli has the same).
     static float dusk(bool night, float elevation) { return night ? 1.f : std::min(1.f, std::exp(-.8f * (elevation + 6.f))); }
+
+    // The gain holds for the exposure of a clear night. Under clouds and in the rain the picture is exposed up to four times as long,
+    // and what stands under lamps must not burn out for that: they count less by as much. The shaders read the exposure of the frame
+    // instead. What the clouds add to the scene's own repeats Clouds::prepare of Quench.
+    static float eye(float exposure, const quench::weather::Weather& weather, glm::vec3 camera, float adaptation);
 
     // What falls on the land round the port, for the map of the plants (GreatBay::lamplight). Coded like the field.
     Lamplight land;
