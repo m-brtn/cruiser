@@ -111,7 +111,7 @@ The scenarios in [scenarios](scenarios) drive the whole program on the map of th
 | `settles` | The view comes to rest after two strokes far apart |
 | `woods` | Woods, stones and a beach beside the wild plants. Compare the rim, the inside and the density |
 | `plants`, `single` | Clearing, flowers and sand. A tree that is dragged by its crown stays under the pointer and keeps its shape |
-| `places` | The yard from the quay, the lighthouse by day and night, and the brushes at protected places |
+| `places` | The yard from the quay, the port from the air, the lighthouse by day and night, and the brushes at protected places |
 | `files`, `names` | Saving, the autosave, the question about it after a click in the list, names that are taken |
 | `windows`, `small` | The windows with a real pointer. Run `small` with `--window 1280x800 --frame-size 1280x800` |
 

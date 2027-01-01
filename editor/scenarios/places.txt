@@ -61,6 +61,20 @@ undo
 mouse @at:-1150,-1350
 wait 0.2
 expect guard == 0
+# The port lies askew on the map, and its orange line with it. In its middle a brush does nothing.
+eye -950 380 -4200 18 -38
+until settled == 1 60
+brush 60 40 0.8
+mark height:-600,-4900
+mouse @at:-600,-4900
+wait 0.2
+expect guard == 2
+press
+wait 1
+release
+wait 0.2
+expect d_height:-600,-4900 == 0
+capture h8-port.png
 mouse 800 20
 eye -1244 14 -1470 0 6
 until settled == 1 60

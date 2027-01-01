@@ -613,8 +613,9 @@ ferry slips, a pier for small boats and the first streets behind them. There is 
 
 - [x] **Carry the port in the game.** The plan from Saltwind, the ground, the charts and depths, contacts, mooring of the player's boat, lamps, distant
   views and the import of the models.
-- [ ] **Place the models** of Saltwind family by family. Look at each from a boat, from the quay, from the air and across the bay, by day, at night
-  and in rain. Measure the frame at the port again once they stand there.
+- [x] **Install the models** of Saltwind with their plan.
+- [ ] **Look at each family** from a boat, from the quay, from the air and across the bay, by day, at night and in rain. Measure the frame at the port again
+  on a quiet machine.
 - [x] **Lights that flash**, on the quay heads and the dolphins of the liner. The aviation lights of the cranes burn steadily.
 - [x] **Glass to look through**, in the buildings and the vehicles of the port.
 - [x] **Plants of the plan**, in planters and along the fences.

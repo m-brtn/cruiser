@@ -12,7 +12,8 @@ estimates in Saltwind's `docs/port`.
 holds the glare of all lenses. Both come from the plan.
 
 The concrete, asphalt, gravel, paint, zinc and rubber maps are original Saltwind materials
-(`Library/port_materials.py`). The signs are set in real typefaces, named in `Library/port_print.py`. The mooring lines
+(`Library/port_materials.py`). The old masonry and the armour stones take relief and shade from
+[Rock Face 03](https://polyhaven.com/a/rock_face_03) by Dario Barresi and Rico Cilliers, CC0. The signs are set in real typefaces, named in `Library/port_print.py`. The mooring lines
 are those of the [Saltwind yard](../yard/CREDITS.md).
 
 Refresh everything here with `python3 -B tools/assets/import_port.py ../saltmarsh/Library` and compare it with `--check`.
