@@ -31,6 +31,13 @@ void shipCard(inout QuenchVertexIn v, InstanceData instance) {
         // As the lamps on shore. A lamp that hangs under a deck shines on all sides of itself, a floodlight has no glare for an eye
         // behind it.
         shoreLight(v, instance);
+        if (code.y == 0.) {
+            // A globe clear of any deck. Its small lens is lost well before a window's.
+            // Fade to the usual gain where neighbouring bulbs start to share pixels.
+            float3 world = mul(instance.model, float4(centre, 1.)).xyz;
+            float metres = distance(world, quenchFrame.cameraPos.xyz);
+            v.color.a *= lerp(3.35, 1., smoothstep(128., 430., metres)) * lerp(1., .73, smoothstep(460., 950., metres));
+        }
         v.color.a *= lerp(smoothstep(-.42, .12, dot(way, v.normal)), 1., smoothstep(-.80, -.96, way.y));
         return;
     }

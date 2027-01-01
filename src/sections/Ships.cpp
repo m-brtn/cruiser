@@ -160,7 +160,7 @@ Result<void> Ships::glare(Scene& scene, std::size_t number) {
         for (const auto& lamp : hull.lamps) {
             if (lamp.joint != joint || lamp.circuit == Circuit::Step || lamp.circuit == Circuit::Search) continue; // of a step one sees the tread
             circuits |= shiplamps::bit(lamp.circuit);
-            glm::vec3 glow, way = lamp.aim;
+            glm::vec3 glow, way = lamp.glowOnly ? glm::vec3(0, -1, 0) : lamp.aim;
             if (shiplamps::marks(lamp.circuit)) {
                 const float b = glm::radians(lamp.bearing);
                 way = {std::sin(b), 0, -std::cos(b)};
@@ -172,7 +172,7 @@ Result<void> Ships::glare(Scene& scene, std::size_t number) {
             } else
                 glow = 9.5f * std::min(.82f, .52f * std::sqrt(lamp.watts / 15.f)) * lamp.colour;
             const auto first = std::uint32_t(cards.vertices.size());
-            const float code = float(lamp.circuit + 32u * (lamp.when & 7u)), arc = std::round(2.f * lamp.arc);
+            const float code = float(lamp.circuit + 32u * (lamp.when & 7u)), arc = lamp.glowOnly ? 0.f : std::round(2.f * lamp.arc);
             for (const glm::vec2 corner : {glm::vec2(-1, -1), glm::vec2(1, -1), glm::vec2(1, 1), glm::vec2(-1, 1)})
                 cards.vertices.push_back({lamp.at + glm::vec3(.125f * corner, 0), way, corner + 4.f * glm::vec2(code, arc), {glow, 1}});
             cards.indices.insert(cards.indices.end(), {first, first + 1, first + 2, first, first + 2, first + 3});
@@ -808,6 +808,7 @@ void Ships::light(Scene& scene, const View& view) {
         const auto& plan = ship.hull->lamps;
         for (std::size_t k = 0; k < plan.size(); ++k) {
             const auto& lamp = plan[k];
+            if (lamp.glowOnly) continue;
             float weight = 0, target = 0;
             const auto light = near && (ship.burning & shiplamps::bit(lamp.circuit)) && (lamp.when & shiplamps::bit(ship.state)) ? thrown(lamp) : std::nullopt;
             if (light) {

@@ -71,6 +71,10 @@ bool lamp(std::istringstream& line, const std::vector<ShipPlan::Joint>& joints, 
     const auto known = shiplamps::circuit(circuit);
     if (!known || l.radius <= 0) return false;
     l.circuit = *known;
+    if (kind == "glow") {
+        l.glowOnly = true;
+        return !shiplamps::marks(l.circuit) && bool(line >> l.watts) && l.watts > 0;
+    }
     if (kind == "round") return bool(line >> l.bearing >> l.arc) && l.arc > 0;
     if (kind != "beam" || !(line >> l.aim >> l.watts >> l.spread)) return false;
     l.aim = glm::normalize(l.aim);

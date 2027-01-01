@@ -731,7 +731,7 @@ part ship-liner-scanner-2 spa scanner-2 - 5.8 20.4 66.6 385 -2.55963 46.32 -45.4
 part ship-liner-scanner-3 spa scanner-3 - 8.2 29 94.6 691 -1.72875 43 -49.54428 1.72875 43.45 -47.4341  0 0 0 0 0
 part ship-hesperine-hull-bridge p - - 10.5 36.8 120.1 330 -0.755 -0.9436 -5 0.755 1.02859 0.15  -21.046 3.86 -25.1 -90 0
 part ship-liner-brow p - - 13.2 46.3 151 330 -0.71291 0 -7.40979 0.71292 1.84275 0.13  -23.472 2.5 50.5 -90 0
-part ship-liner-lights pan - - 81 285 930 6000 -0.08 15.19591 -134.01015 0.16 53.08472 132.70177  0 0 0 0 0
+part ship-liner-lights pan - - 81 285 930 6000 -0.1305 17.41674 -134.061 0.1305 52.74326 133.1712  0 0 0 0 0
 box 0 -5.95 -118.5 3.604 3.9 9 0 0 spa
 box 0 -5.95 -107.5 3.768 3.9 13 0 0 spa
 box 0 -5.95 -93.5 7.614 3.9 15 0 0 spa
@@ -1148,6 +1148,140 @@ lamp passage spa - -13.7 29.36 99 1 0.70838 0.33716 0.11 beam 0 -1 0 26 140
 lamp passage spa - -13.7 29.36 95.8 1 0.70838 0.33716 0.11 beam 0 -1 0 26 140
 lamp passage spa - 13.7 29.36 99 1 0.70838 0.33716 0.11 beam 0 -1 0 26 140
 lamp passage spa - 13.7 29.36 95.8 1 0.70838 0.33716 0.11 beam 0 -1 0 26 140
+lamp saloon pan - 0 18.1 -133.419 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 19.645 -132.391 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 21.19 -131.365 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 22.737 -130.341 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 24.285 -129.318 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 25.833 -128.296 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 26.833 -126.428 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 27.287 -124.458 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 27.747 -122.489 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 28.214 -120.522 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 28.686 -118.557 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 29.166 -116.592 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 29.651 -114.63 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 30.142 -112.668 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 30.64 -110.709 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 31.144 -108.751 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 31.654 -106.795 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 32.171 -104.84 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 32.693 -102.887 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 33.222 -100.935 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 33.757 -98.985 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 34.297 -97.037 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 34.844 -95.091 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 35.397 -93.146 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 35.956 -91.203 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 36.522 -89.262 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 37.093 -87.322 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 37.67 -85.385 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 38.253 -83.449 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 38.842 -81.515 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 39.437 -79.582 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 40.038 -77.652 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 40.645 -75.723 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 41.258 -73.797 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 41.876 -71.872 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 42.501 -69.949 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 43.131 -68.028 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 43.768 -66.109 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 44.41 -64.192 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 45.057 -62.277 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 45.711 -60.363 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 46.371 -58.452 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 47.036 -56.543 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 47.707 -54.636 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 48.383 -52.73 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 49.065 -50.827 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 49.753 -48.926 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.447 -47.027 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 51.146 -45.13 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 51.437 -42.819 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 51.321 -40.821 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 51.212 -38.822 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 51.109 -36.823 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 51.013 -34.823 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.923 -32.823 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.84 -30.823 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.764 -28.823 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.695 -26.822 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.632 -24.822 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.576 -22.821 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.526 -20.82 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.483 -18.818 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.447 -16.817 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.418 -14.815 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.395 -12.814 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.379 -10.812 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.369 -8.81 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.366 -6.808 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.37 -4.807 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.381 -2.805 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.398 -0.803 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.422 1.199 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.453 3.2 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.49 5.202 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.534 7.203 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.585 9.204 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.642 11.205 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.706 13.206 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.776 15.206 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.854 17.206 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 50.938 19.206 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 51.028 21.206 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 51.126 23.206 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 51.23 25.205 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 51.34 27.203 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 51.457 29.202 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 51.581 31.2 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 51.712 33.197 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 51.849 35.194 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 51.993 37.191 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 52.143 39.187 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 52.3 41.183 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 52.464 43.178 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 47.665 55.248 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 46.922 57.128 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 46.184 59.01 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 45.453 60.895 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 44.726 62.781 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 44.006 64.67 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 43.29 66.56 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 42.581 68.453 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 41.877 70.348 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 41.179 72.245 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 40.486 74.144 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 39.799 76.045 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 39.117 77.948 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 38.442 79.853 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 37.772 81.761 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 37.107 83.67 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 36.449 85.581 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 35.796 87.494 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 35.149 89.409 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 34.508 91.326 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 33.873 93.245 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 33.243 95.166 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 32.619 97.089 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 32.002 99.014 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 31.39 100.94 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 30.784 102.869 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 30.184 104.799 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 29.589 106.731 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 29.001 108.665 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 28.419 110.601 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 27.843 112.539 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 27.273 114.478 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 26.708 116.419 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 26.15 118.362 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 25.598 120.306 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 25.052 122.253 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 24.512 124.201 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 23.978 126.15 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 23.45 128.102 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 22.929 130.055 1 0.5972 0.26225 0.047 glow 1.6
+lamp saloon pan - 0 22.413 132.009 1 0.5972 0.26225 0.047 glow 1.6
 
 ship bay-sunreach bay-24 Daybreak
 part bay-sunreach spa - - 42 122 300 0 -3.96 -0.85 -11.95 3.96 9.63144 11.96266  0 0 0 0 0

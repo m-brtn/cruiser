@@ -535,8 +535,9 @@ def from_tables(pack, catalog):
                 parts.append(dict(model=row["model"].replace("<name>", slug(name)), places=[[*row["at"], row["angle"], 0]], when=["port"], reach=330))
             if data.get("flags"):
                 parts.append(dict(model=f"{key}-flag", places=[[*f["at"], 0, 0] for f in data["flags"]], when=[*STATES, "day"], reach=700))
-            if any(e["id"] == f"ship-{table}-lights" for e in catalog):
-                parts.append(dict(model=f"ship-{table}-lights", when=["port", "anchor", "night"], levels=[3 * d for d in (27, 95, 310)], reach=6000))
+            festoon = next((e for e in catalog if e["id"] == f"ship-{table}-lights"), None)
+            if festoon:
+                parts.append(dict(model=festoon["id"], lights=light(festoon, 0), when=["port", "anchor", "night"], levels=[3 * d for d in (27, 95, 310)], reach=6000))
             out[key] = dict(name=name, kind=table, length=length, beam=beam, draught=fact("draught as modelled", "draught aft"),
                             top=fact("air draught"), mass=fact("displacement as modelled", "displacement"), gm=fact("metacentric height"),
                             periods={k: fact(f"period of {k}") for k in ("roll", "pitch") if fact(f"period of {k}")},
@@ -720,6 +721,11 @@ class Fleet:
         at = [a + b for a, b in zip(place, carried(lamp["position"]))]
         colour = linear(lamp.get("srgb", "ffffff"))
         head = f"{circuit} {letters(when, self.fault, owner)} {joint} {numbers(at)} {numbers(colour)} {digits(lamp['radius'])}"
+        if lamp.get("glow"):
+            if circuit in ROUND or lamp.get("watts", 0) <= 0 or "arc" in lamp:
+                self.fault(f"{owner}: a decorative globe needs positive watts and no sector")
+                return None
+            return f"lamp {head} glow {digits(lamp['watts'])}"
         if "arc" in lamp:
             if circuit not in ROUND and circuit != "search":
                 self.fault(f"{owner}: a {circuit} lamp throws light, it needs a direction and watts")

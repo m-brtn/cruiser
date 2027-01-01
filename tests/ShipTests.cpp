@@ -54,6 +54,19 @@ ShipPlan plan() {
             check(std::ranges::count(hull.leads, side, &ShipPlan::Lead::side) >= 2, ship.id + ": she can lie with either side");
         for (const auto& lamp : hull.lamps)
             check(!demo::shiplamps::marks(lamp.circuit) || lamp.arc > 0, ship.id + ": a running light has a sector", lamp.arc);
+        if (hull.kind == "liner") {
+            using namespace demo::shiplamps;
+            int bulbs = 0;
+            for (const auto& lamp : hull.lamps) {
+                if (!lamp.glowOnly) continue;
+                ++bulbs;
+                check(!lamp.throws() && lamp.watts > 0 && lamp.circuit == Saloon && lamp.joint == -1, "a globe on the fixed wire needs no light slot");
+                check(shows(lamp.when, State::Anchor, true) && shows(lamp.when, State::Port, true) &&
+                          !shows(lamp.when, State::Sea, true) && !shows(lamp.when, State::Port, false),
+                      "the chain lights up at the quay and at anchor on a dark night");
+            }
+            check(bulbs == 134, ship.id + ": every globe has a distant image", bulbs);
+        }
         check(!hull.boxes.empty() && hull.rope > 0, ship.id + ": she has solids and ropes");
     }
     check(names.size() == ships->ships.size(), "no two ships share a name");

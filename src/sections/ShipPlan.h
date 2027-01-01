@@ -88,6 +88,7 @@ struct ShipPlan {
         glm::vec3 aim{0};       // of a lamp that throws light
         float watts = 0, spread = 0; // and the whole angle of its cone
         float bearing = 0, arc = 360; // of a lamp that is there to be seen, from ahead to starboard
+        bool glowOnly = false;  // a decorative lamp suspended clear of every deck
         bool throws() const { return aim != glm::vec3(0); }
     };
     // A saloon that one sees into, and the map of the light that comes back from everything in it (tools/assets/traffic_irradiance.py).
