@@ -112,7 +112,8 @@ Footing Footing::of(const assets::ModelData& model, float pivot) {
     }
     if (out.stone > out.foot + 1.f || !(high.x > low.x && high.y > low.y)) return out;
     // Straight down through the middle of each cell: every face over the cut that looks up opens a body and every one that looks down
-    // closes one. What is still open there goes on into the water.
+    // closes one. What is still open there goes on into the water. So does a top without an underside, as on a wall that is only a face
+    // and a kerb.
     std::array<std::array<int, cells>, cells> open{};
     std::array<std::array<bool, cells>, cells> dry{};
     const auto cell = (high - low) / float(cells);

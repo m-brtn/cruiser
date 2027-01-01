@@ -160,7 +160,7 @@ struct Coast {
     }
 };
 
-void rules(const Coast& coast) {
+void rules(const Coast& coast, const bay::Flora& flora) {
     const auto& port = *coast.find("port");
     // The first barrier is the front of the cargo quay, a deck on piles with its face to +Z.
     const auto& front = port.barriers.front();
@@ -177,6 +177,15 @@ void rules(const Coast& coast) {
     check(behind(edge + 60.f * glm::vec2(-out.y, out.x), out) == 1, "but not beside her");
     const auto depth = coast.desc().depth;
     check(depth({-100, -2500}) > 10, "the bay is deep", depth({-100, -2500}));
+    // The ground alone is deep at the foot of a sea stack.
+    int stacks = 0;
+    for (const auto& record : flora.records) {
+        const auto at = flora.plant(record).at;
+        if (!flora.models[record.model].landmark() || coast.survey->ground(at) > -1 || coast.stones->top(at) < 0) continue;
+        check(depth(at) < 0, "a sea stack is land to the waves", depth(at));
+        ++stacks;
+    }
+    check(stacks > 0, "sea stacks in deep water");
 }
 
 struct Count {
@@ -251,7 +260,7 @@ int main(int argc, char** argv) {
     if (table) return 0;
     built(all);
     coast.stones = stones(*coast.survey, *flora);
-    rules(coast);
+    rules(coast, *flora);
     seas(coast);
     std::printf("%d failed\n", failures);
     return failures != 0;

@@ -963,11 +963,12 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 
 - [README](README.md#surf) explains it. Blows, bursts, foam and wet stone belong to Quench. The game says what the coast is, in [BaySurf](src/sections/BaySurf.h).
   Never name a place, a model or a stone there. A rule asks the map, the plan or the model.
-- A new wall, slope or mole of a plan is found by its model. Print `bay_surf_tests table` after each export and read every row: solid stone in the sea is
-  bed. Decks on piles, walks, rails, lamps, fenders and all that floats never are. From above a deck that is bed would turn the water under it into land.
+- A new wall, slope or mole of a plan is found by its model: stone by the words in the names of its finishes (`Footing::of`), solid by its faces. A finish with
+  another name is missed, and a deck that is modelled without its underside looks solid. Print `bay_surf_tests table` after each export and read every row: solid stone
+  in the sea is bed. Decks on piles, walks, rails, lamps, fenders and all that floats never are. From above a deck that is bed would turn the water under it into land.
 - A wall throws water only with a `barrier` row, or where the ground itself is steep. Ask for the row in Saltwind, never add it here.
-- Each change of level of a bed part draws the map of the bed anew. Read `water_bed_draws` from a moving boat, a still eye shows 0. Keep fine levels of large
-  parts out of the bed where a coarse one does.
+- Each change of level of a bed part draws the map of the bed anew. Read `water_bed_draws` from a moving boat, a still eye shows 0. Quench takes the
+  level that is seen, so a part cannot keep one level for this map yet.
 - The maintainer rejected these:
   - streaks and smear in the burst, as if it were combed or dragged;
   - a burst that is flat and grainy, without a lit and a shaded side;
