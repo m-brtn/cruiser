@@ -7408,7 +7408,6 @@ public:
         if (name == "surf_places") return double(m_surf.places().size());
         if (name == "surf_blows") return double(m_surf.count());
         if (name == "surf_bursts") return double(m_stats.waterBursts);
-        if (name == "surf_drops") return double(m_stats.waterBurstDrops);
         if (name == "lee_changing") return m_lee.changing() ? 1.0 : 0.0;
         if (name == "lee_seas") return m_lee.seas();
         if (name == "lee_work") return m_lee.lastWork();
