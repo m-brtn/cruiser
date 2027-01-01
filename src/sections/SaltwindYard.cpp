@@ -1,4 +1,5 @@
 #include "SaltwindYard.h"
+#include "BaySurf.h"
 #include <glm/gtc/matrix_transform.hpp>
 #include <quench/core/FileSystem.h>
 #include <quench/render/Renderer.h>
@@ -144,6 +145,7 @@ Result<void> Yard::load(Scene& scene) {
     auto& frontage = zone.far;
     auto& parts = m_site.parts;
     auto& blocks = m_site.blocks;
+    Footings footings;
     std::istringstream input(*file);
     std::string row;
     while (std::getline(input, row)) {
@@ -316,6 +318,7 @@ Result<void> Yard::load(Scene& scene) {
                                                                                     : 5300.f;
                 auto& part = parts.emplace_back(Site::Part{name, at, yaw, size * .5f, detail, reach,
                                                            name == "yard-flag", optics, glm::radians(pitch)});
+                part.bed = footings.standsInSea(m_site.folder, name, at, size); // the quay with its slip
                 if (part.flag) {
                     part.phase = part.at.z * .341f;
                     part.at.z += 1.8f; // catalog pivot back to the hoist

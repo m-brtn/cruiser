@@ -1,13 +1,19 @@
 #include "BaySurf.h"
 
+#include <quench/core/FileSystem.h>
+#include <quench/core/Log.h>
+
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <format>
 #include <utility>
 
 namespace demo::bay {
+namespace assets = quench::assets;
 namespace water = quench::water;
 
 namespace {
@@ -15,6 +21,7 @@ constexpr float kNothing = -1e9f;
 constexpr float kDeckEdge = 1.2f; // m before a wall: what a deck covers there is under it, not at its edge
 constexpr float kShipGap = 4.f;   // m before a wall: whoever lies there takes the waves
 constexpr float kSlops = .12f;    // of their height between her side and the wall. An estimate
+constexpr float kHighest = 3.2f;  // m over the water at rest: what stands higher is a building on the land
 } // namespace
 
 SeaStones::SeaStones(const Survey& survey, const Flora& flora, std::span<const Solid> solids) {
@@ -90,15 +97,84 @@ water::SurfDesc surfOf(const SurfCoast& coast) {
     return surf;
 }
 
-bool standsInSea(const SitePlan& plan, const SitePlan::Part& part) {
-    if (std::min(part.size.x, part.size.z) < 3.5f || std::abs(part.at.y) > .5f) return false;
+Footing Footing::of(const assets::ModelData& model, float pivot) {
+    constexpr std::array words{"Quarry", "Armour", "oncrete", "asonry", "rock", "Coral", "slab"}; // of the finishes
+    constexpr int cells = 32;
+    constexpr float cut = -.3f; // m: as deep as the trough of a small wave
+    Footing out;
+    glm::vec2 low(1e9f), high(-1e9f);
+    for (const auto& mesh : model.meshes) {
+        const auto& finish = model.materials[mesh.material].name;
+        const bool stone = std::ranges::any_of(words, [&](const char* word) { return finish.find(word) != finish.npos; });
+        out.foot = std::min(out.foot, pivot + mesh.boundsMin.y);
+        if (stone) out.stone = std::min(out.stone, pivot + mesh.boundsMin.y);
+        low = glm::min(low, {mesh.boundsMin.x, mesh.boundsMin.z}), high = glm::max(high, {mesh.boundsMax.x, mesh.boundsMax.z});
+    }
+    if (out.stone > out.foot + 1.f || !(high.x > low.x && high.y > low.y)) return out;
+    // Straight down through the middle of each cell: every face over the cut that looks up opens a body and every one that looks down
+    // closes one. What is still open there goes on into the water.
+    std::array<std::array<int, cells>, cells> open{};
+    std::array<std::array<bool, cells>, cells> dry{};
+    const auto cell = (high - low) / float(cells);
+    for (const auto& mesh : model.meshes) {
+        const auto& lod = mesh.lods.front();
+        for (std::uint32_t k = lod.firstIndex; k + 2 < lod.firstIndex + lod.indexCount; k += 3) {
+            const auto &a = mesh.vertices[mesh.indices[k]].position, &b = mesh.vertices[mesh.indices[k + 1]].position,
+                       &c = mesh.vertices[mesh.indices[k + 2]].position;
+            const glm::vec2 p(a.x, a.z), u = glm::vec2(b.x, b.z) - p, v = glm::vec2(c.x, c.z) - p;
+            const float area = u.x * v.y - u.y * v.x;
+            if (std::abs(area) < 1e-9f) continue;
+            const auto from = glm::max(glm::ivec2(glm::floor((p + glm::min(glm::min(u, v), glm::vec2(0)) - low) / cell)), 0);
+            const auto to = glm::min(glm::ivec2(glm::floor((p + glm::max(glm::max(u, v), glm::vec2(0)) - low) / cell)), cells - 1);
+            for (int z = from.y; z <= to.y; ++z)
+                for (int x = from.x; x <= to.x; ++x) {
+                    const auto d = low + (glm::vec2(x, z) + .5f) * cell - p;
+                    const float s = (d.x * v.y - d.y * v.x) / area, t = (u.x * d.y - u.y * d.x) / area;
+                    if (s < 0 || t < 0 || s + t > 1) continue;
+                    const float y = pivot + a.y + s * (b.y - a.y) + t * (c.y - a.y);
+                    if (y > 0) dry[std::size_t(z)][std::size_t(x)] = true;
+                    if (y > cut) open[std::size_t(z)][std::size_t(x)] += area < 0 ? 1 : -1;
+                }
+        }
+    }
+    int covered = 0, solid = 0;
+    for (std::size_t z = 0; z < cells; ++z)
+        for (std::size_t x = 0; x < cells; ++x) covered += dry[z][x], solid += dry[z][x] && open[z][x] > 0;
+    out.solid = float(solid) / float(std::max(covered, 1));
+    return out;
+}
+
+Footings::Footings(Read read) : m_read(std::move(read)) {
+    if (m_read) return;
+    m_read = [](const std::string& file) -> quench::Result<assets::ModelData> {
+        const auto bytes = quench::fs::readAsset(file);
+        if (!bytes) return quench::Error{bytes.error()};
+        return assets::readModel(*bytes);
+    };
+}
+
+bool Footings::standsInSea(std::string_view folder, std::string_view model, glm::vec3 at, glm::vec3 size) {
+    // Nothing that is smaller than a rock in the sea or stands on the land needs to be read.
+    if (at.y > kHighest || std::min(size.x, size.z) < 1.f || size.x * size.z < 15.f) return false;
+    const auto file = std::format("{}/{}-lod3.qmodel", folder, model);
+    const auto [known, fresh] = m_known.try_emplace(std::format("{}@{:.2f}", file, at.y));
+    if (fresh) {
+        if (const auto data = m_read(file)) known->second = Footing::of(*data, at.y);
+        else quench::log::warning("demo", "{}: {}", file, data.error());
+    }
+    return known->second.inSea();
+}
+
+bool Footings::standsInSea(const SitePlan& plan, const SitePlan::Part& part) {
+    if (part.call != SitePlan::kAlways) return false;
     const glm::vec2 p(part.at.x, part.at.z);
-    return std::ranges::any_of(plan.barriers, [&](const SitePlan::Barrier& b) {
-        if (b.lets > .5f) return false;
+    const bool piles = std::ranges::any_of(plan.barriers, [&](const SitePlan::Barrier& b) {
+        if (b.lets <= .5f) return false;
         const auto d = b.to - b.from;
         const float t = glm::clamp(glm::dot(p - b.from, d) / std::max(glm::dot(d, d), 1e-6f), 0.f, 1.f);
         return glm::distance(p, b.from + t * d) < .5f * b.width + .5f;
     });
+    return !piles && standsInSea(part.borrowed() ? "yard" : std::string_view(plan.folder), part.model, part.at, part.size);
 }
 
 } // namespace demo::bay

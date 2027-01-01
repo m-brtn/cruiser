@@ -7,11 +7,15 @@
 #include "BayBodies.h"
 #include "SitePlan.h"
 
+#include <quench/assets/Model.h>
 #include <quench/water/Surf.h>
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <span>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace demo::bay {
@@ -55,8 +59,32 @@ struct SurfCoast {
 // Beside a ship the wall behind her has only what slops through the gap.
 quench::water::SurfDesc surfOf(const SurfCoast& coast);
 
-// Whether the model of a part stands in the sea as its bed: it lies along a barrier that lets little through and is made
-// of stone down to the ground. Walks, rails and lamps on a mole are no part of it.
-bool standsInSea(const SitePlan& plan, const SitePlan::Part& part);
+// How a model stands in the water, measured on its coarsest level. Heights are over the water at rest (m).
+struct Footing {
+    float stone = 1e9f; // the lowest point of its stone and concrete
+    float foot = 1e9f;  // the lowest point of everything in it, piles and chains too
+    float solid = 0;    // 0..1 of what it covers over the water: solid right down through the waterline. A deck on piles has
+                        // next to nothing
+    static Footing of(const quench::assets::ModelData& model, float pivot); // pivot: its height over the water at rest
+    // A mole, a slope of armour stone, a masonry wall. Its stone goes down to the ground, and deeper than a wave of the day.
+    bool inSea() const { return solid > .7f && stone < -1.2f && stone < foot + 1.f; }
+};
+
+// Which parts of the built places stand in the sea as its bed, for the waves to break on. It asks their models and the
+// `barrier` rows, and no name or place of one.
+class Footings {
+public:
+    using Read = std::function<quench::Result<quench::assets::ModelData>(const std::string& file)>;
+    explicit Footings(Read read = {}); // without one: from the assets of the game
+    // size: the whole extents of the part, as its plan gives them.
+    bool standsInSea(std::string_view folder, std::string_view model, glm::vec3 at, glm::vec3 size);
+    // The front of a cargo quay is on piles though the fill behind it is solid. The plan knows that: most of the waves pass.
+    bool standsInSea(const SitePlan& plan, const SitePlan::Part& part);
+    int measured() const { return int(m_known.size()); }
+
+private:
+    Read m_read;
+    std::map<std::string, Footing> m_known; // by the model and the height of its pivot
+};
 
 } // namespace demo::bay
