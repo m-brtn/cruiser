@@ -8,12 +8,16 @@ that the yard has already (yard-gangway, its floats) are not exported again: the
 models may come from any pack, so the harbour can use a lamp of the port. A plan that places nothing yet gives the ground
 alone. --packs, --plan and --dest try out another export without touching the installed one: configure the game with
 -DCRUISER_PORT=<the folder above --dest>.
+
+The lamps that burn all night stand in a file of their own beside the plan (port-lights.txt). Where it exists, port_night.py
+bakes them into one field of light after every change of the lamps, the plan or the models. That takes a minute and needs uv.
 """
 
 import argparse
 import json
 import os
 import struct
+import subprocess
 import sys
 from pathlib import Path
 
@@ -101,6 +105,17 @@ def installed(glb, optics):
             + struct.pack("<I4s", len(binary), b"BIN\0") + bytes(binary))
 
 
+def light(folder, check):
+    """The steady lamps of the place, baked into one field."""
+    bake = ["uv", "run", "--python", "3.12", *(word for name in ("embreex", "numpy", "scipy", "pillow") for word in ("--with", name)),
+            "python", "-B", str(ROOT / "tools/assets/port_night.py"), str(folder)]
+    try:
+        if subprocess.run([*bake, "--check"], stderr=None if check else subprocess.DEVNULL).returncode and (check or subprocess.run(bake).returncode):
+            raise SystemExit("The light of the lamps is not up to date")
+    except FileNotFoundError:
+        raise SystemExit("The light of the lamps needs uv (https://docs.astral.sh/uv)") from None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("library", nargs="?", type=Path, default=ROOT.parent / "saltmarsh/Library")
@@ -159,6 +174,9 @@ def main():
             file.write_bytes(data)
 
     publish(f"{place}.txt", layout)
+    lamps = plan.with_name(f"{plan.stem}-lights.txt")
+    if lamps.is_file():
+        publish(f"{place}-lights.txt", lamps.read_bytes())
     paths = []
     for key in keys:
         for lod in range(4):
@@ -176,6 +194,8 @@ def main():
     else:
         for name in stale:
             (dest / name).unlink()
+    if lamps.is_file():
+        light(dest, args.check)
     maps = sum(name.endswith((".png", ".jpg")) for name in current)
     size = sum((dest / name).stat().st_size for name in current) / 1e6
     print(f"{4 * len(keys)} levels of {len(keys)} models and {maps} maps {'verified' if args.check else 'exported'}, {size:.1f} MB")

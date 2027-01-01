@@ -244,6 +244,8 @@ Result<void> DemoGame::init(App& app) {
         .basicFragmentShader = shaders::demo_port.find("surface_basic_fs"),
         .localShadowFragmentShader = shaders::demo_port.find("surface_local_shadows_fs"),
         .gbufferShader = shaders::demo_port.find("surface_gbuffer_fs"),
+        .rayHitShaders = &shaders::demo_hits,
+        .rayHit = 6,
         .name = "Port of Great Bay",
     });
     if (!port) return Error{port.error()};

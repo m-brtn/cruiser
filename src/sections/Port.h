@@ -4,6 +4,7 @@
 // stands on the shared core of the built places (Site.h). What is written here is what only these have: their finishes,
 // their berths for the player's boat and the way the rows of a plan become parts, lamps and boxes. Docks holds all of them.
 #include "GreatBay.h"
+#include "PortNight.h"
 #include "Site.h"
 
 #include <quench/render/SceneAssets.h>
@@ -30,6 +31,7 @@ public:
     bool settled() const { return m_site.settled(); }
     // What the last frame showed of the parts and the lamps, and the solids.
     const Site& site() const { return m_site; }
+    const PortNight* lights() const { return m_night.get(); } // what its steady lamps throw on everything, if it has that
     float lampDistance(glm::vec3 eye) const { return glm::distance(glm::vec2(eye.x, eye.z), m_site.hub); }
     // Within so many metres of what stands there.
     bool near(glm::vec2 p, float margin = 30.f) const { return m_area.grown(margin).holds(p); }
@@ -73,6 +75,8 @@ private:
     };
     Site m_site, m_cordage;
     std::map<std::string, float, std::less<>> m_relief;
+    std::shared_ptr<PortNight> m_night; // the light of the steady lamps, where the place has it
+    quench::render::TextureId m_field{};
     std::vector<Face> m_berths;
     struct Post {
         glm::vec3 top; // of a cleat or bollard, over the water at rest

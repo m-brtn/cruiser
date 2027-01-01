@@ -4051,6 +4051,8 @@ public:
         m_bayPatterns = m_scans->loadTexture("strand/great-bay-ground.ktx2");
         m_bay.emplace(s, c.app.jobs(), m_survey);
         if (auto r = m_bay->init(c.bay, m_bayPatterns->texture(), bayView(c)); !r) return r;
+        for (const auto& place : m_docks.all())
+            if (const auto* field = place.lights()) m_bay->lamplight(field->land);
         m_summits.load(*m_scans, m_desc.level);
         Slices::breathe();
         const auto plants = bay::Flora::load(*m_survey);
@@ -4080,7 +4082,7 @@ public:
                 dunes[kind][level] = {m_strandLevels[kind][level].mesh, m_strandLevels[kind][level].material};
         m_baySward.emplace(s, m_survey, *flora);
         Slices::breathe();
-        if (auto r = m_baySward->init(c.hillGrass, dunes, m_yard); !r) return r;
+        if (auto r = m_baySward->init(c.hillGrass, m_bay->growth(), dunes, m_yard); !r) return r;
         Slices::breathe();
         return markBay(c, s);
     }
@@ -4172,7 +4174,8 @@ public:
                 .towardSun = skyDirection(m_night ? std::max(m_elevation, 8.f) : m_elevation, m_azimuth),
                 .level = m_desc.level,
                 .models = m_bayModels * m_menu->treeReach(),
-                .sight = SimulationView(camera.view(), camera.fovFor(aspect), aspect, .18f)};
+                .sight = SimulationView(camera.view(), camera.fovFor(aspect), aspect, .18f),
+                .night = m_lampsOn};
     }
 
     // The plants of the great bay: models near the eye, pictures beyond.

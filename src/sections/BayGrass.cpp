@@ -129,13 +129,16 @@ void Sward::clear() {
     m_standing = 0;
 }
 
-Result<void> Sward::init(SurfaceId grass, const std::array<Levels, 2>& dunes, const Yard& yard) {
+Result<void> Sward::init(SurfaceId grass, TextureId growth, const std::array<Levels, 2>& dunes, const Yard& yard) {
     m_kinds.resize(dunesFrom + dunes.size());
     auto file = fs::readAsset("vegetation/highland.qmodel");
     if (!file) return Error{"vegetation/highland.qmodel is missing"};
     auto model = assets::readModel(*file);
     if (!model) return Error{model.error()};
-    const auto finish = m_scene.addMaterial({.surface = grass, .roughness = .82f, .doubleSided = true, .name = "hill grass"});
+    const auto finish = m_scene.addMaterial({.surface = grass, .roughness = .82f, .doubleSided = true,
+                                             .textures = {TextureId{}, TextureId{}, TextureId{}, growth},
+                                             .params = {glm::vec4(0), glm::vec4(m_survey->west, m_survey->north, 1.f / m_survey->side(), 0)},
+                                             .name = "hill grass"});
     for (const auto& mesh : model->meshes) {
         const auto& name = model->materials[mesh.material].name; // hill-grass-1/lod0/crown, wood-floor-1/lod0/crown
         const bool shade = name.starts_with("wood-floor-");

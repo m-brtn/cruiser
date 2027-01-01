@@ -64,6 +64,7 @@ public:
         std::size_t shop = 0;
         bool key = false;
         float gain = 0, target = 0, weight = 0, rank = 0;
+        float lift = 1; // of the image in the water
         bool shadow = false;
         int mark = -1; // whose rhythm it has
     };

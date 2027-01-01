@@ -5,6 +5,7 @@
 
 #if defined(QUENCH_STAGE_FRAGMENT)
 #include "BayGround.hlsli"
+#include "BayLamps.hlsli"
 // The big island's ground by its maps alone: what a few metres of it look like.
 QuenchSurface bayHit(QuenchSurfaceInput i) {
     QuenchSurface s = (QuenchSurface)0;
@@ -18,6 +19,7 @@ QuenchSurface bayHit(QuenchSurfaceInput i) {
     // Rays do not meet the pictures of the far woods. Where a wood stands they see its leaves, also over the sand behind a
     // beach.
     s.albedo = lerp(s.albedo, bayLeaves(0.42) * 0.8, smoothstep(0.05, 0.6, growth.x));
+    s.emissive = s.albedo * bayLamplight(growth.z);
     s.opacity = 1.0;
     s.normal = i.normal;
     s.roughness = quenchMaterial.surface.x;

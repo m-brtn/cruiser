@@ -27,8 +27,9 @@ public:
     Sward(const Sward&) = delete;
     Sward& operator=(const Sward&) = delete;
 
-    // Reads "vegetation/highland.qmodel". dunes: the dune meadow and the daisies of the level's beaches.
-    quench::Result<void> init(quench::render::SurfaceId grass, const std::array<Levels, 2>& dunes, const Yard& yard);
+    // Reads "vegetation/highland.qmodel". growth: the survey's map of the plants, with the light of lamps at night. dunes: the
+    // dune meadow and the daisies of the level's beaches.
+    quench::Result<void> init(quench::render::SurfaceId grass, quench::render::TextureId growth, const std::array<Levels, 2>& dunes, const Yard& yard);
     void update(const View& view);
     // Map editor: the ground, its cover or the plants have changed inside this area.
     void refresh(std::shared_ptr<const Survey> survey, const Flora& flora, const Area& area);

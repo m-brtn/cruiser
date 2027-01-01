@@ -1,4 +1,5 @@
 #include "GreatBay.h"
+#include "PortNight.h"
 #include "SiteGround.h"
 #include "SummitSites.h"
 
@@ -355,7 +356,7 @@ Result<void> GreatBay::init(SurfaceId ground, TextureId patterns, const View& vi
     if (auto r = add(m_soil, soil, s.half, "bay soil"); !r) return r;
     std::vector<glm::u8vec4> growth(s.plants.size());
     for (std::size_t k = 0; k < growth.size(); ++k)
-        growth[k] = {s.plants[k].x, s.plants[k].y, s.nature[k].y, 255};
+        growth[k] = {s.plants[k].x, s.plants[k].y, 0, 255};
     if (auto r = add(m_growth, growth, s.half, "bay growth"); !r) return r;
     m_ground = m_scene.addMaterial({.surface = ground,
                                     .roughness = .93f,
@@ -367,13 +368,29 @@ Result<void> GreatBay::init(SurfaceId ground, TextureId patterns, const View& vi
     return {};
 }
 
-// The mountains' shadow follows the sun in steps of half a degree, worked out aside.
+void GreatBay::lamplight(const Lamplight& land) {
+    for (int z = 0; z < land.size.y; ++z)
+        for (int x = 0; x < land.size.x; ++x) {
+            const auto at = land.low + glm::ivec2(x, z);
+            const auto light = land.code[std::size_t(z * land.size.x + x)];
+            if (light && at.x >= 0 && at.y >= 0 && at.x < m_survey->half && at.y < m_survey->half)
+                m_lamplight.push_back({std::uint32_t(at.y * m_survey->half + at.x), light});
+        }
+    m_shadeSun = glm::vec3(0); // shade() starts anew
+}
+
+// The mountains' shadow follows the sun in steps of half a degree, worked out aside. The lamps come and go with it.
 void GreatBay::shade(const View& view) {
     if (m_shadeJob) {
         if (!m_shadeJob->done()) return;
+        if (m_shadeNight)
+            for (const auto [texel, light] : m_lamplight) m_shadeResult->growth[texel].z = light;
         if (m_version) {
-            // The plants may have changed since the job read them. Only the sun is new.
-            for (std::size_t k = 0; k < m_growths.size(); ++k) m_growths[k].w = m_shadeResult->growth[k].w;
+            // The plants may have changed since the job read them. Only the light is new.
+            for (std::size_t k = 0; k < m_growths.size(); ++k) {
+                m_growths[k].z = m_shadeResult->growth[k].z;
+                m_growths[k].w = m_shadeResult->growth[k].w;
+            }
             m_shadeResult->growth = m_growths;
         }
         (void)m_scene.setTexture(m_growth, TextureData{std::uint32_t(m_survey->half), std::uint32_t(m_survey->half),
@@ -381,8 +398,9 @@ void GreatBay::shade(const View& view) {
         m_shadeJob.reset();
         m_shadeResult.reset();
     }
-    if (glm::dot(view.towardSun, m_shadeSun) > .99996f) return;
+    if (glm::dot(view.towardSun, m_shadeSun) > .99996f && m_shadeNight == view.night) return;
     m_shadeSun = view.towardSun;
+    m_shadeNight = view.night;
     m_shadeResult = std::make_shared<Shade>();
     m_shadeResult->growth.resize(m_survey->plants.size());
     // One job aside. In a browser, where jobs share the frame's thread, a few rows at a time.
@@ -402,7 +420,7 @@ void GreatBay::shade(const View& view) {
                                       ? sunOver(s, glm::vec2(s.west, s.north) + 2.f * s.cell * (glm::vec2(x, z) + .5f),
                                                 h, toward, rise)
                                       : 1.f;
-                result->growth[k] = {s.plants[k].x, s.plants[k].y, s.nature[k].y, byteOf(lit)};
+                result->growth[k] = {s.plants[k].x, s.plants[k].y, 0, byteOf(lit)};
             }
     });
 }
@@ -481,7 +499,7 @@ void GreatBay::refresh(std::shared_ptr<const Survey> survey, const Area& area, b
         for (std::size_t k = 0; k < m_shapes.size(); ++k) m_shapes[k] = shapeAt(s, int(k % side), int(k / side));
         for (std::size_t k = 0; k < m_soils.size(); ++k) {
             m_soils[k] = soilAt(s, k);
-            m_growths[k] = {s.plants[k].x, s.plants[k].y, s.nature[k].y, 255};
+            m_growths[k] = {s.plants[k].x, s.plants[k].y, 0, 255};
         }
         done = true; // for the sun, which only the texture has so far. Call it once ahead of the first stroke
     }
@@ -513,7 +531,7 @@ void GreatBay::refresh(std::shared_ptr<const Survey> survey, const Area& area, b
             for (int x = low.x / 2; x <= high.x / 2; ++x) {
                 const auto k = std::size_t(z) * half + std::size_t(x);
                 m_soils[k] = soilAt(s, k);
-                m_growths[k] = {s.plants[k].x, s.plants[k].y, s.nature[k].y, m_growths[k].w};
+                m_growths[k] = {s.plants[k].x, s.plants[k].y, m_growths[k].z, m_growths[k].w};
             }
         const auto set = [&](TextureId id, const std::vector<glm::u8vec4>& pixels, std::size_t across, const char* name) {
             (void)m_scene.setTexture(id, TextureData{std::uint32_t(across), std::uint32_t(across), bytesOf(pixels), false, true, name});
