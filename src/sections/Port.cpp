@@ -263,10 +263,10 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
     };
     const auto kind = std::ranges::find(kinds, name, &Kind::name);
     // The lamps at night. Where the waves throw their light at a finish its last texture is taken, and the lamps go where
-    // others have a map of roughness: old timber is rough all over.
+    // others have a map of roughness. Those of old timber are nearly flat, and their mean stands in for them.
     const bool sea = kind != kinds.end() && kind->sea && !distant, shines = kind != kinds.end() && ((kind->kind >= 7 && kind->kind <= 9) || kind->kind >= 13);
     if (const std::size_t slot = sea ? 1 : 3; m_night && !shines && (sea || !m.textures[slot]) && m.emissive == glm::vec3(0)) {
-        if (sea && m.textures[slot]) m.roughness *= .85f, m.metallic = 0.f;
+        if (sea && m.textures[slot]) m.roughness *= name == "End grain" ? .72f : .51f, m.metallic = 0.f;
         m.textures[slot] = m_field;
         m.params[0].z = sea ? -PortNight::gain : PortNight::gain;
         m.params[0].w = m_night->reach;

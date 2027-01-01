@@ -10133,6 +10133,9 @@ private:
         const bool atYard = shadowPools > 0;
         settings.localShadowMapsOnly = deckShadows || atYard;
         settings.localLightShadows = deckShadows ? 4 : atYard ? shadowPools : 0;
+        // The streaks of the port stand in the water, which asks for no shadow of them. For those on wet ground the engine would trace rays
+        // over the whole frame. Beside the lamps of the old yard it does so for theirs.
+        settings.lampImageShadows = m_yard.site().pools > 0 || std::ranges::none_of(m_docks.all(), [](const auto& place) { return place.site().streaks > 0; });
         settings.localShadowMapSize = atYard                          ? (settings.water == Water::High     ? 2048u
                                                                          : settings.water == Water::Medium ? 1024u
                                                                                                            : 512u)

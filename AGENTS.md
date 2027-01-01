@@ -913,7 +913,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   near the eye and leaves the field there. Nothing may count twice: walk up to a lantern and watch its pool.
 - Judge the night from the quay, a boat, the air and 1.5 km, beside photographs of ports and beside the old yard. The hills stay black, the verge
   beside lit paving does not. Change the brightness only through `PortNight::gain`. By day no pixel may change. Look at the departures Dawn
-  and Sunset too: their lamps are on, and the sun outshines them (`PortNight::dusk`). Run `port_night` and `isles_port_night`.
+  and Sunset too: their lamps are on, and the sun outshines them (`PortNight::dusk`). Look at a night in the rain too: its picture is exposed longer,
+  and the lamps give way by as much (`PortNight::eye`). Run `port_night` and `isles_port_night`.
 - The ground is shaped only in memory (`SiteGround`). Run `port_site` after a change of the plan or the map. It names the place of each fault.
 - Check a finish at the port at 1 m, 30 m and 300 m. Stains, patches and tyre marks may not repeat, and shells at the waterline must not
   look like white leaves or eggs.

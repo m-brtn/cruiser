@@ -156,6 +156,34 @@ void Site::flash(SceneAssets& assets, const View& view) {
     }
 }
 
+// Each pixel of the sea asks every lamp that the whole bay sees in it. So only the brightest have their streak, of those whose image
+// under the water lies ahead of the eye. They come and go within half a second.
+void Site::mirror(const View& view) {
+    constexpr std::size_t most = 8;
+    const auto forward = glm::normalize(view.target - view.eye);
+    const auto strength = [&](const Lamp& lamp) {
+        const auto& p = lamp.desc.position;
+        const glm::vec3 to(p.x - view.eye.x, view.level - p.y - view.eye.y, p.z - view.eye.z);
+        const float away = glm::length(to);
+        return lamp.desc.highlightRange > 1000.f && glm::dot(to, forward) > .5f * away ? lamp.fill / (away * away) : 0.f;
+    };
+    m_weights.clear();
+    for (const auto& lamp : lamps)
+        if (const float w = strength(lamp); w > 0.f) m_weights.push_back(w);
+    float least = 0.f;
+    if (m_weights.size() > most) {
+        std::nth_element(m_weights.begin(), m_weights.begin() + most, m_weights.end(), std::greater{});
+        least = m_weights[most];
+    }
+    const float step = view.dt > 0.f ? 2.f * view.dt : 1.f;
+    streaks = 0;
+    for (auto& lamp : lamps) {
+        const float w = strength(lamp), want = w <= least ? 0.f : least > 0.f ? glm::smoothstep(least, 1.4f * least, w) : 1.f;
+        lamp.streak += std::clamp(want - lamp.streak, -step, step);
+        streaks += lamp.streak > 0.f;
+    }
+}
+
 // The lamps that light something near the eye. The lenses and their distant glare do not need them.
 void Site::light(SceneAssets& assets, const View& view, const Sight& sight) {
     const auto eye = view.eye;
@@ -164,7 +192,7 @@ void Site::light(SceneAssets& assets, const View& view, const Sight& sight) {
     // pool are separate from visibility of the source on the horizon.
     const bool wasShading = pools > 0;
     pools = workLights = 0;
-    shadowPools = 0;
+    shadowPools = streaks = 0;
     floodlights = 0.f;
     if (!wasShading && away >= (view.night ? poolReach : shopReach)) return;
     // The 35 slots keep 29 of Quench's 64 local ones free for the boats, channel
@@ -178,12 +206,14 @@ void Site::light(SceneAssets& assets, const View& view, const Sight& sight) {
     const int budget = std::max(view.lampSlots, 0), wideBudget = std::max(budget - 3 * 2, 0);
     const auto forward = glm::normalize(view.target - eye);
     const auto waterEye = eye - glm::vec3(0, view.level, 0);
+    if (view.night) mirror(view);
     m_weights.clear();
     for (auto& lamp : lamps) {
         const auto delta = lamp.desc.position - waterEye;
         const auto distance = glm::length(delta);
         lamp.target = (view.night || lamp.shop) && here(lamp.call) ? 1.f - glm::smoothstep(.50f * lamp.cutoff, lamp.cutoff, distance) : 0.f;
         if (lamp.dims) lamp.target *= view.dusk > .001f ? view.dusk : 0.f;
+        if (lamp.desc.highlightRange > 1000.f && lamp.desc.range < 2.f && lamp.streak == 0.f) lamp.target = 0.f; // nothing but an image
         if (sight && lamp.shop && lamp.target > 0.f) lamp.target *= sight(lamp, waterEye);
         if (lamp.target == 0.f) continue;
         const auto ahead = glm::dot(delta, forward) + lamp.desc.range;
@@ -251,12 +281,14 @@ void Site::light(SceneAssets& assets, const View& view, const Sight& sight) {
         // A lamp that the whole bay sees in the water keeps its streak as it keeps its glare. The start and the power are estimates.
         const float lift = lamp.desc.highlightRange < 1000.f ? 1.f
                                                              : std::pow(std::max(1.f, glm::distance(waterEye, lamp.desc.position) / 500.f), 1.5f);
-        if (gain == lamp.gain && lift == lamp.lift && shadow == lamp.shadow) continue;
+        const float image = lamp.desc.highlightRange < 1000.f ? 1.f : lift * gain * lamp.streak;
+        if (gain == lamp.gain && image == lamp.lift && shadow == lamp.shadow) continue;
         lamp.gain = gain;
-        lamp.lift = lift;
+        lamp.lift = image;
         lamp.shadow = shadow;
         auto desc = lamp.desc;
-        if (lamp.desc.highlightRange > 1000.f) desc.highlightRadiance *= lift * gain;
+        if (lamp.desc.highlightRange > 1000.f) desc.highlightRadiance *= image;
+        if (image == 0.f) desc.highlightRange = 0.f;
         desc.castsShadows = shadow;
         desc.position.y += view.level;
         desc.intensity *= gain;

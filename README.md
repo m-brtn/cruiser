@@ -1128,6 +1128,8 @@ describes and [PortNight.hlsli](shaders/PortNight.hlsli) reads. `import_port.py`
 - Each part carries the light on its five sides for the rays of reflections, which cannot read the field.
 - The lamps give way to the daylight (`PortNight::dusk`): at sunset they light next to nothing, though their lenses glow, and from six degrees of sun
   under the horizon on they count in full.
+- Under clouds the game exposes a night longer, in rain up to four times as long as a clear one. The lamps give way by as much (`PortNight::eye`), so
+  the port is as bright there as under the stars.
 - `PortNight::gain` is the one factor between lux and the night of the game. It is set by eye: 20 lx are a well-lit yard, 200 lx under the crane stay
   short of white.
 - A place without such a file is lit by its `lamp` rows. With it the game leaves those rows out, and the bake stops if one of them has no `flood` row.

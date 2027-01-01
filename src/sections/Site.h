@@ -85,6 +85,7 @@ public:
         bool key = false;
         float gain = 0, target = 0, weight = 0, rank = 0;
         float lift = 1;    // of the image in the water
+        float streak = 0;  // how much of that image there is
         bool dims = false; // gives way to the daylight, as a light field does (PortNight::dusk)
         bool shadow = false;
         int mark = -1; // whose rhythm it has
@@ -154,7 +155,7 @@ public:
 
     // What the last frame showed.
     int visible = 0, staged = 0, waiting = 0;
-    int pools = 0, workLights = 0, shadowPools = 0;
+    int pools = 0, workLights = 0, shadowPools = 0, streaks = 0;
     float floodlights = 0.f;
     bool lit = false, glints = false;
     glm::vec2 breeze{0}, fly{0};
@@ -188,6 +189,7 @@ public:
 
 private:
     static void rock(Boat& boat, const View& view);
+    void mirror(const View& view); // ahead of light(): whose image stands in the sea
     float along(const Mark& mark) const { return frame.local(glm::vec2(mark.at.x, mark.at.z)).x; } // X in the plan
     std::vector<float> m_weights;
     std::vector<char> m_remote; // zones that stay with their batch in this frame
