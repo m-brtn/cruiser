@@ -33,7 +33,7 @@ inline std::shared_ptr<bay::Survey> survey(const char* path = ASSETS "/strand/gr
 }
 inline std::shared_ptr<bay::Flora> flora(const bay::Survey& s, const char* path = ASSETS "/strand/great-bay.plants") {
     auto f = bay::Flora::parse(load(path));
-    if (f && s.built) f->clear(*s.built);
+    if (f && s.built) f->clear(*s.built), f->add(*s.built);
     return f;
 }
 

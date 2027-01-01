@@ -109,6 +109,13 @@ struct SitePlan {
         float strength; // of its glare, as the cards of port-glow have theirs
         Rhythm rhythm;
     };
+    // A plant of the map's own list (BayWoods.h) that somebody has set here: in a planter, in a well, along a fence.
+    struct Plant {
+        std::string id;
+        glm::vec2 at;
+        float angle, scale;
+        std::optional<float> foot; // over the water at rest. None: on the ground
+    };
     struct Wall {
         glm::vec2 from, to;
         float height, share;
@@ -129,6 +136,7 @@ struct SitePlan {
     std::vector<Quay> quays;
     std::vector<Lamp> lamps;
     std::vector<Flash> flashes;
+    std::vector<Plant> plants;
     std::vector<Wall> walls;
     std::vector<Berth> berths;
     std::map<std::string, float, std::less<>> relief; // glTF's normalTexture.scale by the name of the material

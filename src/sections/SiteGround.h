@@ -9,7 +9,9 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace demo::bay {
@@ -24,6 +26,14 @@ public:
     float level(glm::vec2 p, float natural) const;
     // No plant stands here. reach: of its crown or its leaves.
     bool occupied(glm::vec2 p, float reach) const;
+    // What is planted there by hand, in the world. Flora::add() puts it among the plants of the map.
+    struct Planted {
+        std::string id;
+        glm::vec2 at;
+        float yaw, scale; // radians
+        std::optional<float> foot;
+    };
+    const std::vector<Planted>& planted() const { return m_planted; }
     // All that shape() may change.
     const Area& area() const { return m_area; }
 
@@ -47,6 +57,7 @@ private:
     };
     std::vector<Piece> m_basins, m_pads, m_roads, m_slopes;
     std::vector<Clearing> m_clearings;
+    std::vector<Planted> m_planted;
     Area m_area, m_cleared;
 };
 } // namespace demo::bay

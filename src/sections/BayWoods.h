@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <span>
 #include <string>
+#include <utility>
+#include <vector>
 
 // What grows on the island around the great bay. Saltwind decides where every plant stands
 // (Library/greatbay_plants.cpp). Models of the catalogue stand near the eye, their pictures further away.
@@ -22,6 +24,8 @@ struct Flora {
     void clearSummits();
     void clear(const SiteGround& site);
     template <class Occupied> void clearWhere(const Occupied& occupied); // (point, reach)
+    // Adds what the plans of the built places set there by hand, after the clearings.
+    void add(const SiteGround& site);
 
     struct Model {
         std::string name;
@@ -56,6 +60,9 @@ struct Flora {
         float size, yaw, shade; // yaw in radians, shade 0..1
         unsigned model;
         float wide, tall; // its size across and upward
+        float foot = ground; // over the water at rest, of one that stands in a planter or on paving
+        static constexpr float ground = -1e9f;
+        bool raised() const { return foot > ground; }
         glm::vec3 scale() const { return {wide, tall, wide}; }
     };
     std::vector<Model> models;
@@ -75,6 +82,12 @@ struct Flora {
     bool modelOnly(const Record& r) const { return models[r.model].landmark() || std::ranges::binary_search(kept, number(r)); }
     std::uint32_t number(const Record& r) const { return std::uint32_t(&r - records.data()); } // of one of `records`
     std::vector<std::uint32_t> kept; // stones with a perch (BayHabitat.h), in order
+    std::vector<std::pair<std::uint32_t, float>> feet; // of those that do not stand on the ground of the survey, by number
+    float foot(const Record& r) const {
+        if (feet.empty()) return Plant::ground;
+        const auto found = std::ranges::lower_bound(feet, number(r), {}, &std::pair<std::uint32_t, float>::first);
+        return found != feet.end() && found->first == number(r) ? found->second : Plant::ground;
+    }
     // What is too small to be seen from afar.
     bool small(const Record& r) const {
         const auto& m = models[r.model];
@@ -93,7 +106,7 @@ struct Flora {
     Plant plant(const Record& r) const {
         const float size = sizeUnit * float(r.size), across = broad(r);
         return {{west + side * (float(r.x) + .5f) / 65536.f, north + side * (float(r.z) + .5f) / 65536.f},
-                size, float(r.yaw) * (6.2831853f / 256.f), float(r.shade) / 255.f, r.model, size * across, size * rise(across)};
+                size, float(r.yaw) * (6.2831853f / 256.f), float(r.shade) / 255.f, r.model, size * across, size * rise(across), foot(r)};
     }
 };
 
@@ -134,6 +147,7 @@ struct Stance {
 };
 inline Stance standing(const Survey& survey, const Flora::Model& model, const Flora::Plant& plant) {
     if (model.landmark()) return {{plant.at.x, 0, plant.at.y}};
+    if (plant.raised()) return {{plant.at.x, plant.foot - model.sunk(plant.size), plant.at.y}};
     const auto [normal, deeper] = seat(survey, plant.at, model.reach * plant.size, model.rock());
     return {{plant.at.x, survey.ground(plant.at) - model.sunk(plant.size) - deeper, plant.at.y},
             -model.skirt / std::max(.35f, normal.y) * glm::vec2(normal.x, normal.z)};

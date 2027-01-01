@@ -35,7 +35,7 @@ std::shared_ptr<Flora> Flora::load(const Survey& survey) {
     if (!file) return {};
     auto f = parse({reinterpret_cast<const std::uint8_t*>(file->data()), file->size()});
     if (f) f->clearSummits();
-    if (f && survey.built) f->clear(*survey.built);
+    if (f && survey.built) f->clear(*survey.built), f->add(*survey.built);
     return f;
 }
 
@@ -131,6 +131,42 @@ void Flora::clear(const SiteGround& site) {
     clearWhere([&](glm::vec2 p, float reach) { return site.occupied(p, reach); });
 }
 
+void Flora::add(const SiteGround& site) {
+    std::vector<std::vector<std::pair<Record, float>>> added(first.size() - 1);
+    for (const auto& p : site.planted()) {
+        const auto model = std::ranges::find(models, p.id, &Model::name);
+        const glm::vec2 cell = (p.at - glm::vec2(west, north)) / side;
+        if (model == models.end() || model->landmark() || std::min(cell.x, cell.y) < 0 || std::max(cell.x, cell.y) >= 1) {
+            log::error("demo", "{} is no plant of the map, or stands outside it", p.id);
+            continue;
+        }
+        const auto fine = glm::uvec2(65536.f * cell);
+        const float turn = p.yaw / 6.2831853f;
+        // Its green comes from its place, as if the generator had sown it. The bronze of the dry season stays in the woods.
+        const std::uint32_t h = (fine.x * 73856093u ^ fine.y * 19349663u) * 0x5bd1e995u;
+        const Record record{std::uint16_t(fine.x), std::uint16_t(fine.y), std::uint8_t(model - models.begin()),
+                            std::uint8_t(glm::clamp(std::round(p.scale / sizeUnit), 1.f, 255.f)),
+                            std::uint8_t(std::lround((turn - std::floor(turn)) * 256.f) & 255), std::uint8_t((h >> 24) * 200u / 255u)};
+        const auto square = glm::uvec2(cell * float(squares));
+        added[square.y * std::size_t(squares) + square.x].push_back({record, p.foot.value_or(Plant::ground)});
+    }
+    std::uint32_t shift = 0;
+    for (std::size_t k = 0; k < added.size(); ++k) {
+        first[k] += shift;
+        if (added[k].empty()) continue;
+        // At the end of its square. The numbers of the plants behind them move on, so this runs before anyone keeps one.
+        const std::uint32_t at = first[k + 1] + shift;
+        std::vector<Record> fresh;
+        for (const auto& [record, foot] : added[k]) {
+            if (foot > Plant::ground) feet.push_back({at + std::uint32_t(fresh.size()), foot});
+            fresh.push_back(record);
+        }
+        records.insert(records.begin() + at, fresh.begin(), fresh.end());
+        shift += std::uint32_t(fresh.size());
+    }
+    first.back() += shift;
+}
+
 namespace {
 constexpr int cellSquares = 4;
 
@@ -156,8 +192,8 @@ std::vector<MeshStream::Part> grow(const Survey& survey, const Flora& flora, int
                 const auto& model = flora.models[record.model];
                 if (flora.modelOnly(record) || flora.small(record) != shrubs) continue;
                 const auto plant = flora.plant(record);
-                const auto [normal, deeper] = seat(survey, plant.at, model.reach * plant.size, model.rock());
-                const float ground = survey.ground(plant.at) - model.sunk(plant.size) - deeper;
+                const auto [normal, deeper] = plant.raised() ? Seat{{0, 1, 0}} : seat(survey, plant.at, model.reach * plant.size, model.rock());
+                const float ground = (plant.raised() ? plant.foot : survey.ground(plant.at)) - model.sunk(plant.size) - deeper;
                 const float half = model.half * plant.size, middle = model.centre * plant.tall;
                 const float close = survey.plantsAt(plant.at).x;
                 const glm::vec3 foot(plant.at.x - centre.x, ground, plant.at.y - centre.y);

@@ -128,6 +128,12 @@ quench::Result<SitePlan> SitePlan::parse(std::string_view text) {
             if (std::ranges::any_of(r.spans, [](float span) { return span <= 0; }) ||
                 std::accumulate(r.spans.begin(), r.spans.end(), 0.f) >= r.period || r.start < 0)
                 return wrong("the flashes do not fit their period");
+        } else if (kind == "plant") {
+            auto& p = plan.plants.emplace_back();
+            if (!(line >> p.id >> p.at >> p.angle >> p.scale) || p.scale < .2f || p.scale > 2.5f) return wrong("not a plant");
+            if (float foot; line >> foot) p.foot = foot;
+            else if (line.eof()) line.clear(std::ios::eofbit);
+            else return wrong("not a height for its foot");
         } else if (kind == "wall") {
             auto& w = plan.walls.emplace_back();
             if (!(line >> w.from >> w.to >> w.height >> w.share) || w.from == w.to || w.height <= 0 || w.share <= 0 || w.share > 1)

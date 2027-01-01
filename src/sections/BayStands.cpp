@@ -292,7 +292,7 @@ void Stands::raise(int x, int z) {
         near.open = 1.f - .70f * glm::smoothstep(.35f, .85f, m_survey->plantsAt(plant.at).x);
         near.kind = plant.model;
         near.slope = stance.slope;
-        if (const auto& kind = m_kinds[plant.model]; kind.high > 0) {
+        if (const auto& kind = m_kinds[plant.model]; kind.high > 0 && !plant.raised()) {
             const auto bed = bedUnder(*m_survey, plant.at, kind.run * plant.wide);
             near.middle.y += bed.height - model.sunk(plant.size) - stance.foot.y;
             near.slope = model.skirt * bed.slope;

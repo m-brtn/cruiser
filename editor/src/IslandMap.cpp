@@ -228,6 +228,7 @@ std::shared_ptr<const Flora> IslandMap::shownFlora() {
     if (!m_floraShown) {
         auto f = std::make_shared<Flora>(*flora());
         f->clear(*built);
+        f->add(*built);
         m_floraShown = std::move(f);
     }
     return m_floraShown;

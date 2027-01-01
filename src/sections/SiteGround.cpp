@@ -98,6 +98,7 @@ SiteGround::SiteGround(const SitePlan& plan) {
         m_cleared.add(clearing.area);
     }
     m_area.add(m_cleared);
+    for (const auto& p : plan.plants) m_planted.push_back({p.id, plan.frame.world(p.at), plan.frame.yaw(p.angle), p.scale, p.foot});
 }
 
 std::shared_ptr<const SiteGround> SiteGround::load() {
