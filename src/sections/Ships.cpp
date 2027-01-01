@@ -207,7 +207,7 @@ bool Ships::finish(std::string_view path, MaterialDesc& m, SurfaceId cloth) cons
     gloss::finish(m);
     if (name.ends_with("Window") || name.ends_with(" window")) { // dark glass, no room behind it
         m.surface = m_surface;
-        m.params[0] = {PaneKind, Circuit::Cabin, 0, 0};
+        m.params[0] = {PaneKind, Circuit::Cabin, m.textures[0] ? 0.f : 1.f, 0}; // without a map: framed() of import_ships.py
         m.waterLight = false;
         return true;
     }

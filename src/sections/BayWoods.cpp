@@ -151,7 +151,7 @@ void Flora::add(const SiteGround& site) {
         const Record record{std::uint16_t(fine.x), std::uint16_t(fine.y), std::uint8_t(model - models.begin()),
                             std::uint8_t(glm::clamp(std::round(p.scale / sizeUnit), 1.f, 255.f)),
                             std::uint8_t(std::lround((turn - std::floor(turn)) * 256.f) & 255), std::uint8_t((h >> 24) * 200u / 255u)};
-        const auto square = glm::uvec2(cell * float(squares));
+        const auto square = glm::uvec2((glm::vec2(fine) + .5f) / 65536.f * float(squares)); // of the place that the record keeps
         added[square.y * std::size_t(squares) + square.x].push_back({record, p.foot.value_or(Plant::ground)});
     }
     std::uint32_t shift = 0;

@@ -126,23 +126,58 @@ QuenchSurface shipGlare(QuenchSurfaceInput i) {
 
 float shipHash(float n) { return frac(sin(n * 12.9898) * 43758.5453); }
 
-// A pane of a cabin that nobody looks through: dark glass by day. At night some of the rooms are lit, each as a whole, behind a curtain or
-// not, and no two alike. Vertex colour: red the chance that she is lit, green how warm, blue the number of the room.
+// A cabin behind its pane, where the eye looks into it: the ceiling with its lamp, the far wall, what stands below the window. `pane` is the
+// place within the pane, -1 to 1, and `size` the half of it in metres. The room is a guess: cabins are some three metres deep.
+float3 shipCabin(float2 pane, float2 size, float3 eye, float number) {
+    const float2 at = pane * size, slope = -eye.xy / max(eye.z, .08); // metres along and up for each metre inwards
+    const float deep = 2.5 + 1.3 * shipHash(number + 41.), high = size.y + .45, low = -size.y - .8, wide = size.x + .9;
+    const float side = (sign(slope.x) * wide - at.x) / (abs(slope.x) < 1e-3 ? 1e-3 * sign(slope.x + 1e-6) : slope.x);
+    const float over = ((slope.y > 0. ? high : low) - at.y) / (abs(slope.y) < 1e-3 ? 1e-3 * sign(slope.y + 1e-6) : slope.y);
+    const float z = min(deep, min(side, over));
+    const float3 hit = float3(at + slope * z, z), lamp = float3(.5 * size.x * (shipHash(number + 47.) - .5), high - .06, .5 * deep);
+    const float3 to = lamp - hit;
+    const bool ceiling = over <= min(deep, side) && slope.y > 0.;
+    float3 wall = ceiling ? float3(.86, .85, .82) : float3(.66, .59, .49);
+    if (!ceiling && hit.y < size.y * (.35 * shipHash(number + 53.) - 1.)) wall *= .34; // a bunk, a desk, the back of a chair
+    const float shine = .30 + .95 / (.55 + dot(to, to));
+    const float glare = ceiling ? 3. * (1. - smoothstep(.10, .15, length(to.xz))) : 0.;
+    return wall * shine + glare;
+}
+
+// A pane of a cabin: dark glass by day. At night some of the rooms are lit, no two alike, behind a curtain or not. Vertex colour: red the
+// chance that she is lit, green how warm, blue the number of the room. With params[0].z the texture coordinates are the place within the pane
+// (tools/assets/import_ships.py).
 QuenchSurface shipPane(QuenchSurfaceInput i) {
     const float3 room = i.color.rgb;
     i.color = float4(1., 1., 1., i.color.a);
     QuenchSurface s = quenchStandardSurface(i);
     const float number = frac(room.b + .618034 * i.custom.y) * 97. + 3.;
-    const bool lit = shipBurns(i.custom.w, uint(quenchMaterial.params[0].y)) && (room.r > .99 || shipHash(number) < room.r);
+    const bool lit = shipBurns(i.custom.w, uint(quenchMaterial.params[0].y)) && (room.r > .99 || shipHash(number) < room.r), framed = quenchMaterial.params[0].z > .5;
+#if !QUENCH_SURFACE_HIT
+    const float3 along = normalize(cross(i.localNormal, float3(0., 1., 0.)) + float3(1e-4, 0., 0.)), rise = cross(along, i.localNormal);
+    const float2 metre = float2(dot(i.local, along), dot(i.local, rise));
+    const float2 ux = float2(ddx(i.uv.x), ddy(i.uv.x)), uy = float2(ddx(i.uv.y), ddy(i.uv.y)), mx = float2(ddx(metre.x), ddy(metre.x)), my = float2(ddx(metre.y), ddy(metre.y));
+#endif
     [branch] if (lit) {
-        const float kind = shipHash(number + 11.), drawn = step(.62, kind);
-        // A ceiling lamp is brightest above, a lamp at the bed below. A drawn curtain hangs in folds and lets a third through.
-        const float along = dot(i.local, normalize(cross(i.localNormal, float3(0., 1., 0.)) + float3(1e-4, 0., 0.)));
-        const float folds = .5 + .5 * sin(along * (38. + 9. * kind) + 6. * shipHash(number + 23.));
-        const float depth = .72 + .28 * sin(along * 1.9 + number) * sin(i.local.y * 1.3 + 2. * number);
-        const float3 tone = lerp(float3(.86, .94, 1.), float3(1., .66, .34), saturate(room.g + .35 * (kind - .5)));
-        const float fine = 1. - smoothstep(.02, .08, fwidth(along));
-        s.emissive += tone * lerp(1.25 * depth, .42 * lerp(.8, .6 + .4 * folds, fine), drawn) * (.7 + .6 * shipHash(number + 31.));
+        const float kind = shipHash(number + 11.); // the curtains: open, half drawn, drawn
+        const float open = kind < .30 ? 1.01 : kind < .68 ? .30 + .5 * shipHash(number + 17.) : -1.;
+        const float3 tone = lerp(float3(.86, .94, 1.), float3(1., .66, .34), saturate(room.g + .2 * (kind - .5)));
+        float3 inside = .8, cloth = .40;
+        float soft = .01;
+#if !QUENCH_SURFACE_HIT
+        const float fine = framed ? 1. - smoothstep(.03, .10, length(mx) + length(my)) : 0.;
+        [branch] if (fine > 0.) {
+            const float2 size = clamp(float2(dot(ux, mx) / max(dot(ux, ux), 1e-10), dot(uy, my) / max(dot(uy, uy), 1e-10)), .12, 3.);
+            const float3 eye = mul(i.axes, i.view);
+            inside = lerp(.8, shipCabin(i.uv, size, float3(dot(eye, along), dot(eye, rise), dot(eye, i.localNormal)), number), fine);
+            // A curtain hangs in folds, lets a third through, and is brightest at the height of the lamp.
+            const float folds = .5 + .5 * sin(metre.x * (44. + 11. * kind) + 1.3 * sin(metre.x * 17. + number));
+            cloth = lerp(.40, .40 * (.66 + .5 * folds) * lerp(.72, 1.18, smoothstep(-1., 1., i.uv.y)), fine);
+        }
+        soft += length(ux);
+#endif
+        const float drawn = framed ? smoothstep(open - soft, open + soft, abs(i.uv.x)) : step(open, .5);
+        s.emissive += tone * (.75 + .5 * shipHash(number + 31.)) * lerp(1.25 * inside, cloth, drawn);
     }
     s.coat = 1.;
     s.coatRoughness = .05;
