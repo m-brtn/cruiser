@@ -22,7 +22,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG d2a32f6cf1f1b5eae03796ea5d484b8770cc4a86) # Quench 0.47.2, main
+    GIT_TAG 5d18a68fbdbcb09034ed30260da57634752531f6) # Quench 0.47.2 with the lee of a coast, branch wave-shelter-game
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen
@@ -306,7 +306,7 @@ quench_add_game(cruiser
     COOKED_ASSETS cruiser_shared cruiser_perches cruiser_wildlife cruiser_finishes ${port_plan} ${bay_pictures} cruiser_sounds cruiser_licences ${menu_assets}
     SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp src/MainMenu.cpp src/BoatShow.cpp src/MenuChart.cpp src/MenuButtons.cpp src/MenuGlass.cpp src/Slices.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
-            src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/SaltwindYard.cpp src/sections/Site.cpp src/sections/Port.cpp src/sections/SitePlan.cpp src/sections/SiteGround.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp
+            src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/BayShelter.cpp src/sections/SaltwindYard.cpp src/sections/Site.cpp src/sections/Port.cpp src/sections/SitePlan.cpp src/sections/SiteGround.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp
             src/sections/WaterSection.cpp src/sections/PauseMenu.cpp src/sections/HelmConsole.cpp
             src/sections/BayGulls.cpp src/sections/BayHabitat.cpp src/sections/GullFlock.cpp src/sections/GullCoast.cpp
             src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
@@ -657,6 +657,11 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     if(EXISTS "${CRUISER_PORT}/port/port.txt")
         add_test(NAME port_site COMMAND port_site_tests)
     endif()
+    add_executable(bay_shelter_tests tests/BayShelterTests.cpp src/sections/BayShelter.cpp src/sections/GreatBay.cpp ${site_ground} src/sections/BayWoods.cpp)
+    target_include_directories(bay_shelter_tests PRIVATE src/sections src)
+    target_compile_definitions(bay_shelter_tests PRIVATE ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets_src" PLACES="${CRUISER_PORT}")
+    target_link_libraries(bay_shelter_tests PRIVATE quench_render quench_physics quench_animation)
+    add_test(NAME bay_shelter COMMAND bay_shelter_tests)
     add_executable(gull_flock_tests tests/GullFlockTests.cpp src/sections/GullFlock.cpp src/sections/GullCoast.cpp)
     target_include_directories(gull_flock_tests PRIVATE src/sections)
     target_link_libraries(gull_flock_tests PRIVATE quench_glm)

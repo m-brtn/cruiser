@@ -138,6 +138,11 @@ quench::Result<SitePlan> SitePlan::parse(std::string_view text) {
             auto& w = plan.walls.emplace_back();
             if (!(line >> w.from >> w.to >> w.height >> w.share) || w.from == w.to || w.height <= 0 || w.share <= 0 || w.share > 1)
                 return wrong("not a wall");
+        } else if (kind == "barrier") {
+            auto& b = plan.barriers.emplace_back();
+            if (!(line >> b.from >> b.to >> b.width >> b.lets >> b.reflects) || b.from == b.to || b.width <= 0 || b.lets < 0 || b.lets >= 1 ||
+                b.reflects < 0 || b.reflects > 1)
+                return wrong("not a barrier");
         } else if (kind == "berth") {
             auto& b = plan.berths.emplace_back();
             if (!(line >> b.name >> b.at >> b.bearing >> b.length >> b.depth >> b.kind) || b.length <= 0 || b.depth <= 0)

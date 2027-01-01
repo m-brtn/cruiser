@@ -48,6 +48,7 @@
 #include "AtAnchor.h"
 #include "BayGrass.h"
 #include "BayGulls.h"
+#include "BayShelter.h"
 #include "BayShowers.h"
 #include "BayStands.h"
 #include "BayWater.h"
@@ -3657,6 +3658,7 @@ public:
         if (m_isles && !m_menu->archipelagoStart) {
             m_survey = bay::Survey::load();
             if (!m_survey) return Error{"Missing or invalid Great Bay survey"};
+            m_lee.survey(m_survey, m_desc.level, c.app.jobs());
             if (auto result = m_yard.load(s); !result) return result;
             if (auto result = m_docks.load(s, c.port); !result) return result;
             const auto add = [](auto& to, const auto& from) { to.insert(to.end(), from.begin(), from.end()); };
@@ -3736,8 +3738,10 @@ public:
         cruiseConditions(DepartureWeather{});
         if (m_isles) {
             if (m_survey) {
+                m_lee.update(m_waves, 0, c.app.jobs());
                 if (auto r = raiseBay(c, s); !r) return r;
                 if (auto r = buildYardFleet(s, c.sand, c.yard); !r) return r;
+                m_lee.settle(m_waves, c.app.jobs(), [] { Slices::breathe(true); });
             }
             if (!m_menu->menuFleet) m_harbourMenu.showIsles();
             showLaunch(false);
@@ -5273,7 +5277,7 @@ public:
             conditions.breeze = {wind.x, wind.z};
             conditions.quiet = m_night || settings.stormSky;
             // Estimated sea state at which crests start to break over the metre-high piers.
-            conditions.breakers = settings.stormSky || m_waves.spectrumHeight() > 1.75f;
+            conditions.breakers = settings.stormSky || m_waves.spectrumHeight() * leeAt(p) > 1.75f;
             conditions.sun = m_elevation;
             conditions.rain = rainAt(p);
             if (!flying()) {
@@ -5292,6 +5296,7 @@ public:
         m_stats = c.renderer.stats();
         fitTextures(frameDt);
         if (m_spit) return updateSpit(c, frameDt);
+        updateLee(c, frameDt);
 #if CRUISER_CLUSTER_LOD
         if (m_rockStream) updateRocks();
 #endif
@@ -5949,7 +5954,7 @@ public:
                 const auto p = hornfield::glint(s.bell, eye, s.level, side);
                 s.water[side < 0 ? 1 : 2 * side] = waterAt({p.x, p.z});
             }
-        s.waves = m_waves.significantHeight();
+        s.waves = seaHeightAt({s.bell.x, s.bell.z});
         const auto wind = windAt({s.bell.x, s.level + 10.f, s.bell.z});
         s.wind = glm::length(glm::vec2(wind.x, wind.z));
         s.time = float(std::fmod(sectionTime, 3600.));
@@ -7355,6 +7360,9 @@ public:
         if (name == "water_triangles") return double(m_stats.waterTriangles);
         if (name == "wave_height") return double(m_stats.waterHeight);
         if (name == "significant_height") return double(m_waves.significantHeight());
+        if (name == "lee") return double(leeAt(m_boat.position));
+        if (name == "lee_changing") return m_lee.changing() ? 1.0 : 0.0;
+        if (name == "lee_work") return m_lee.lastWork();
         if (name == "peak_period") return double(m_waves.peakPeriod());
         if (name == "current_speed") return m_current.speed;
         if (name == "current_to") return m_current.bearing;
@@ -8193,6 +8201,18 @@ public:
             m_corals.enabled = *flag;
             return true;
         }
+        if (name == "lee" && flag) {
+            m_leeOff = !*flag;
+            return true;
+        }
+        if (name == "lee_live" && flag) {
+            m_leeLive = *flag;
+            return true;
+        }
+        if (name == "lee_paint" && number) {
+            m_lee.setPaint(int(*number));
+            return true;
+        }
         if (name == "helm_light" && m_menu) return m_menu->setLight(value);
         if (name == "helm_textures" && m_menu) return m_menu->setTextures(value);
         if (name == "helm_filter" && m_menu) return m_menu->setFilter(value);
@@ -9008,6 +9028,7 @@ public:
         m_bay.reset();
         m_bayPatterns = {};
         m_bayPictures = {};
+        m_lee = {};
         m_survey.reset();
         m_drone.reset();
         m_gulls.reset();
@@ -13958,7 +13979,23 @@ private:
         if (m_surface.time() != sectionTime && !m_seaCut) std::swap(m_surface, m_lastSurface);
         m_seaCut = false;
         m_surface.evaluate(m_waves, sectionTime);
+        m_surface.setShelter(leeField());
     }
+    // How much the land and the moles leave of the sea (BayShelter.h), for the hulls and for the picture. It goes on behind
+    // the pause menu, where the weather is chosen. Other waters have no such field, and an empty one changes nothing.
+    void updateLee(Context& c, double dt) {
+        if (!m_survey) return;
+        m_lee.update(m_waves, dt, c.app.jobs(), c.app.scripted() && !m_leeLive);
+        m_scene->setWaterShelter(leeField());
+    }
+    water::ShelterField leeField() const { return m_leeOff ? water::ShelterField{} : m_lee.field(); }
+    // The share of the height that is left at a place, and what it makes of the significant height of the open sea.
+    float leeAt(glm::vec2 p) const {
+        const auto& lee = m_surface.shelter();
+        const float open = lee.empty() ? 0.f : m_waves.heightFrom(0);
+        return open > 0.f ? m_waves.heightFrom(0, lee.at(p)) / open : 1.f;
+    }
+    float seaHeightAt(glm::vec2 p) const { return m_waves.significantHeight() * leeAt(p); }
     // The sea a tick meets, on its way from the last frame's waves to this one's, and how fast it rises there.
     // Waves that stand still for a frame and then jump would throw a hull about at low frame rates.
     Buoyancy::Water seaAt(glm::vec3 at) const {
@@ -14039,7 +14076,7 @@ private:
     float rainAt(glm::vec2 p) const { return m_weather.precipitation({p.x, m_desc.level + 1.f, p.y}); }
     void wetBoats(float dt) {
         const float rain = m_showering ? 0.f : stormSky() ? 1.f : float(settings.rain) / float(Rain::High);
-        const float sea = m_waves.significantHeight();
+        const float sea = seaHeightAt(m_boat.position); // for the one that throws spray
         for (int route = 0; route < int(m_coats.size()); ++route) {
             const bool sailing = route == aboard() && !flying() && settings.water != Water::Off;
             auto& coat = m_coats[std::size_t(route)];
@@ -14074,7 +14111,7 @@ private:
         const auto& f = m_plane;
         const float rain = aircraftRain(), mist = aircraftMist();
         if (m_airCoat.soaked < 0.f) m_airCoat.soaked = glm::smoothstep(0.f, .22f, rain); // she has stood in it
-        m_airCoat.update(dt, f.afloat ? f.speed : 0.f, m_waves.significantHeight(), 0.f);
+        m_airCoat.update(dt, f.afloat ? f.speed : 0.f, seaHeightAt(f.pos), 0.f);
         m_airCoat.rained(dt, std::max(rain, .08f * mist));
         if (rain <= 0.f && mist <= 0.f) m_airCoat.soaked *= std::exp(-dt * f.speed / (50.f * 140.f));
     }
@@ -14127,7 +14164,7 @@ private:
         // twentieth of it (an estimate). Out on the water she takes a little spray of her own.
         const float fog = 5e-4f * mist * fast * .05f;
         const float thrown = f.afloat ? .0012f * glm::smoothstep(4.f, 14.f, f.speed) *
-                                            std::clamp(m_waves.significantHeight() / .5f, 0.f, 1.2f)
+                                            std::clamp(seaHeightAt(f.pos) / .5f, 0.f, 1.2f)
                                       : 0.f;
         // In damp air a drop of a millimetre lasts for minutes, also in the wind of the flight. In the sun over the
         // clouds it dries sooner. From the evaporation of a sphere in moving air, halved for the glass under it.
@@ -14227,7 +14264,7 @@ private:
 
         const float rain = screenRain();
         const float falls = .0097f * std::pow(std::clamp(rain, 0.f, 1.f), 1.5f); // mm/s on level ground, 35 mm an hour at most
-        const float sea = std::clamp(m_waves.significantHeight() / .8f, 0.f, 1.2f);
+        const float sea = std::clamp(seaHeightAt(m_boat.position) / .8f, 0.f, 1.2f);
         float spray = .0022f * glm::smoothstep(4.f, 14.f, std::abs(m_boatSpeed)) * sea * std::sqrt(sea);
         const auto& blow = m_bowWater.blow();
         if (blow.count != m_glassBlow) m_glassSpray = 0.f;
@@ -16328,6 +16365,8 @@ private:
     water::WaterDesc m_desc{};
     water::Waves m_waves;
     water::Surface m_surface, m_lastSurface; // this frame's waves and the last one's
+    bay::BayShelter m_lee; // of the great bay
+    bool m_leeOff = false, m_leeLive = false; // for checks: without it, and solved beside the frames as in play
     bool m_made = false;
     struct Tender : Floater {
         LaunchGear gear;
