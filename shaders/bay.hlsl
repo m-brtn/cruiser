@@ -178,7 +178,10 @@ QuenchSurface bay(QuenchSurfaceInput i) {
             joints = lerp(1.0, bedJoints(beds.v.y), sheer);
             wallSlope = sheer * stone * (wall.slope + (east ? float3(0.0, -bank.y, bank.x) : float3(bank.x, -bank.y, 0.0)));
         }
-        bed = lerp(bed, bayRock(tone) * joints * lerp(wetStone, float3(0.72, 0.78, 0.62), smoothstep(0.35, 3.4, depth)), stone * (1.0 - 0.6 * coral));
+        // Weed and shells keep a steep face dark as far down as the troughs of a storm bare it.
+        const float3 below = lerp(lerp(wetStone, wetStone * lerp(float3(0.74, 0.86, 0.60), float3(1.18, 1.10, 0.96), small), sheer),
+                                  float3(0.72, 0.78, 0.62), smoothstep(0.35 + 2.2 * sheer, 3.4 + 3.2 * sheer, depth + 1.1 * sheer * (mid - 0.5)));
+        bed = lerp(bed, bayRock(tone) * joints * below, stone * (1.0 - 0.6 * coral));
         // Saltwind's survey records the cut and sand fraction in the
         // same two grids as the outer coast. Silt backs up in still water.
         // Undisturbed fragments of the old bottom show between the bars.
