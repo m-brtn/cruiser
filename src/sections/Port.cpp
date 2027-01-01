@@ -1,4 +1,5 @@
 #include "Port.h"
+#include "BaySurf.h"
 
 #include <quench/core/Log.h>
 #include <quench/render/Renderer.h>
@@ -93,6 +94,7 @@ Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface) {
             zone.far = {.name = z.far, .at = {zone.at.x, 0, zone.at.y}, .yaw = zone.yaw, .half = {z.half.x, 10, z.half.y},
                         .detail = kFarDetail, .reach = kFarReach};
     }
+    Footings footings;
     for (const auto& p : plan.parts) {
         const auto zone = std::ranges::find(plan.zones, p.zone, &SitePlan::Zone::name) - plan.zones.begin();
         auto& part = m_site.parts.emplace_back(Site::Part{.name = p.model, .at = frame.world(p.at), .yaw = frame.yaw(p.angle),
@@ -105,6 +107,7 @@ Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface) {
         if (m_night) part.note.y = m_night->around(p.at, .5f * p.size, p.angle); // for rays
         part.optics = p.model.ends_with("-glow");
         part.flag = p.model.ends_with("-flag");
+        part.bed = footings.standsInSea(plan, p);
         if (part.optics) part.reach = std::max(part.reach, 120000.f); // each glare fades at the horizon by itself
         if (part.flag) part.phase = .341f * part.at.z;
         part.call = p.call;

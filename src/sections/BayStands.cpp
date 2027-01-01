@@ -1,4 +1,5 @@
 #include "BayStands.h"
+#include "BaySurf.h"
 
 #include <quench/assets/Model.h>
 #include <quench/core/FileSystem.h>
@@ -240,6 +241,7 @@ void Stands::setLandmarks(int x, int z) {
         mark.tint = crownTint(plant.shade);
         mark.kind = plant.model;
         mark.square = z * m_flora->squares + x;
+        mark.sea = model.landmark() || (model.rock() && SeaStones::reached(stance.foot.y, model.height * plant.tall));
         m_landmarks.push_back(mark);
     }
 }
@@ -293,6 +295,7 @@ void Stands::raise(int x, int z) {
         near.open = 1.f - .70f * glm::smoothstep(.35f, .85f, m_survey->plantsAt(plant.at).x);
         near.kind = plant.model;
         near.slope = stance.slope;
+        near.sea = model.rock() && SeaStones::reached(stance.foot.y, near.height);
         if (const auto& kind = m_kinds[plant.model]; kind.high > 0 && !plant.raised()) {
             const auto bed = bedUnder(*m_survey, plant.at, kind.run * plant.wide);
             near.middle.y += bed.height - model.sunk(plant.size) - stance.foot.y;
@@ -349,7 +352,6 @@ void Stands::show(Near& plant, int level, float cover, bool finer, glm::vec4 mot
     for (std::size_t k = 0; k < pieces; ++k) {
         const auto& part = parts[k];
         if (!part.mesh) continue;
-        const bool landmark = m_flora->models[plant.kind].landmark();
         const glm::vec4 colour(k == Crown ? plant.tint : m_kinds[plant.kind].still ? stoneTint : glm::vec3(1), side);
         const auto material = finer ? part.finer : part.coarser;
         if (!shown[k]) {
@@ -361,14 +363,14 @@ void Stands::show(Near& plant, int level, float cover, bool finer, glm::vec4 mot
             lie[0][1] = slope.x;
             lie[2][1] = slope.y;
             pose = glm::scale(glm::rotate(pose * lie, plant.yaw, glm::vec3(0, 1, 0)), plant.scale);
-            // The sea breaks around a stack.
+            // The sea breaks around the stones that it reaches.
             shown[k] = m_scene.addInstance({.mesh = part.mesh,
                                             .material = material,
                                             .transform = pose,
                                             .color = colour,
                                             .custom = motion,
                                             .castsShadows = k != Core,
-                                            .waterBed = landmark && k == Stem,
+                                            .waterBed = plant.sea && k == Stem,
                                             .rayTraced = k != Foot});
         } else if (changed) {
             m_scene.setInstanceMaterial(shown[k], material);

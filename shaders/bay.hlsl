@@ -61,6 +61,34 @@ float trodden(float2 p, float pits, float grain) {
 // How much of the ground at the pixel is grass, litter and bushes (bayInRain).
 static float bayBlades = 0.0;
 
+// The pattern of a steep face hangs down the wall, dark where the rain runs. Laid on from above, as on the ground, it would be
+// drawn out into stripes.
+struct Wall {
+    float tone;
+    float3 slope;
+};
+Wall hanging(float3 world, float3 worldX, float3 worldY, bool east, float strata, float w) {
+    const float2 wall = east ? float2(world.z, -world.y) : float2(world.x, -world.y);
+    const float2 wx = east ? float2(worldX.z, -worldX.y) : float2(worldX.x, -worldX.y);
+    const float2 wy = east ? float2(worldY.z, -worldY.y) : float2(worldY.x, -worldY.y);
+    const Pattern face = relieved(wall, wx, wy, 3.1), big = relieved(wall, wx, wy, 17.0);
+    const float streak = valueNoise(wall * float2(0.61, 0.055)) * 0.6 + valueNoise(wall * float2(2.3, 0.13)) * 0.4;
+    const float2 hang = shows(1.1, w) * 0.016 * float2(face.x.y, face.y.y) + shows(5.0, w) * 0.13 * float2(big.x.y, big.y.y);
+    Wall o;
+    o.tone = saturate(0.34 * face.v.y + 0.40 * big.v.y + 0.22 * strata + 0.32 * (streak - 0.5));
+    o.slope = east ? float3(0.0, -hang.y, hang.x) : float3(hang.x, -hang.y, 0.0);
+    return o;
+}
+// Beds and joints of tens of metres in the rock, level along the slopes.
+Pattern bedded(float3 world, float3 worldX, float3 worldY, bool east) {
+    const float2 level = float2(1.0, 2.3);
+    return relieved((east ? float2(world.z, -world.y) : float2(world.x, -world.y)) * level,
+                    (east ? float2(worldX.z, -worldX.y) : float2(worldX.x, -worldX.y)) * level,
+                    (east ? float2(worldY.z, -worldY.y) : float2(worldY.x, -worldY.y)) * level, 149.0);
+}
+float bedJoints(float bed) { return lerp(0.42, 1.16, smoothstep(0.24, 0.62, bed)); }
+float rockStrata(float2 xz, float h, float mid) { return valueNoise(float2(h * 0.55 + 1.6 * mid, dot(xz, float2(0.031, 0.022)))); }
+
 QuenchSurface bay(QuenchSurfaceInput i) {
     const float2 xz = i.world.xz;
     const float h = i.world.y - quenchMaterial.params[0].w;
@@ -99,6 +127,7 @@ QuenchSurface bay(QuenchSurfaceInput i) {
     const float turf = 0.62 * near.x + 0.38 * far.x;
 
     const float3 dampSand = float3(0.655, 0.62, 0.56), wetStone = float3(0.30, 0.29, 0.27);
+    const bool east = abs(n.x) > abs(n.z);
 
     // Paths that feet have worn (SiteGround::way): the metres across and to the line, as if each were one metre wide. Its
     // edge wanders by a hand's breadth, and where the sward is thin it reaches further.
@@ -119,7 +148,9 @@ QuenchSurface bay(QuenchSurfaceInput i) {
     }
 
     // ---- under the water
-    [branch] if (h < -0.35) {
+    // A cliff goes on below the waves, whose troughs bare it. On it the change of finish wanders: a level one shows as a line.
+    const float sheer = smoothstep(0.22, 0.42, steep);
+    [branch] if (h < -0.35 - sheer * (0.3 + 2.2 * small)) {
         const float depth = -h;
         const float grain = patterns(xz, gx, gy, 3.1).z;
         // Bars of clean sand between the meadows, longer along the shore than across it.
@@ -136,12 +167,26 @@ QuenchSurface bay(QuenchSurfaceInput i) {
         const float3 reef = lerp(float3(0.050, 0.046, 0.026), float3(0.290, 0.205, 0.100), near.w * near.w + 0.25 * (small - 0.5));
         bed = lerp(bed, grass, 0.90 * meadow);
         bed = lerp(bed, reef, coral);
-        const float stone = smoothstep(0.36, 0.62, soil.x + 0.4 * (far.y - 0.5) + 0.3 * (small - 0.5));
-        bed = lerp(bed, bayRock(near.y) * lerp(wetStone, float3(0.72, 0.78, 0.62), smoothstep(0.35, 3.4, depth)), stone * (1.0 - 0.6 * coral));
+        const float stone = smoothstep(0.36, 0.62, soil.x + 1.25 * max(steep - 0.30, 0.0) + 0.4 * (far.y - 0.5) + 0.3 * (small - 0.5));
+        float tone = near.y, joints = 1.0;
+        float3 wallSlope = float3(0.0, 0.0, 0.0);
+        [branch] if (sheer > 0.0) {
+            const Wall wall = hanging(i.world, worldX, worldY, east, rockStrata(xz, h, mid), w);
+            const Pattern beds = bedded(i.world, worldX, worldY, east);
+            const float2 bank = shows(30.0, w) * 0.85 * float2(beds.x.y, 2.3 * beds.y.y);
+            tone = lerp(tone, wall.tone, sheer);
+            joints = lerp(1.0, bedJoints(beds.v.y), sheer);
+            wallSlope = sheer * (wall.slope + (east ? float3(0.0, -bank.y, bank.x) : float3(bank.x, -bank.y, 0.0)));
+        }
+        // Weed and shells keep a steep face dark as far down as the troughs of a storm bare it.
+        const float3 below = lerp(lerp(wetStone, wetStone * lerp(float3(0.74, 0.86, 0.60), float3(1.18, 1.10, 0.96), small), sheer),
+                                  float3(0.72, 0.78, 0.62), smoothstep(0.35 + 2.2 * sheer, 3.4 + 3.2 * sheer, depth + 1.1 * sheer * (mid - 0.5)));
+        // Sand and coral do not hold on it. Their patterns are laid on from above and would stand there as pale dashes.
+        bed = lerp(bed, bayRock(tone) * joints * below, lerp(stone * (1.0 - 0.6 * coral), 1.0, sheer));
         // Saltwind's survey records the cut and sand fraction in the
         // same two grids as the outer coast. Silt backs up in still water.
         // Undisturbed fragments of the old bottom show between the bars.
-        float2 bedSlope = shows(2.0, w) * (0.10 * coral * float2(nearby.x.w, nearby.y.w) + 0.05 * stone * float2(nearby.x.y, nearby.y.y));
+        float2 bedSlope = shows(2.0, w) * (0.10 * coral * float2(nearby.x.w, nearby.y.w) + 0.05 * stone * (1.0 - sheer) * float2(nearby.x.y, nearby.y.y));
         const float2 dock = xz - float2(-2310.0, -2750.0);
         const float2 outside = max(0.0, float2(abs(dock.y) - 65.0, dock.x + 0.19 * dock.y - 78.0));
         const float basin = smoothstep(-8.0, 0.0, dock.x) * (1.0 - smoothstep(0.0, 30.0, length(outside) + 9.0 * (mid - 0.5)));
@@ -193,21 +238,14 @@ QuenchSurface bay(QuenchSurfaceInput i) {
         s.normal = n;
         s.roughness = 0.95;
         s.occlusion = 1.0 - 0.4 * max(coral, 0.6 * meadow) * (1.0 - near.w);
-        return tilt(s, float3(bedSlope.x, 0.0, bedSlope.y));
+        return tilt(s, float3(bedSlope.x, 0.0, bedSlope.y) + wallSlope);
     }
 
     // Patches with edges of their own, large enough to be seen from across the bay.
     const float4 broad = patterns(turned(xz, 0.6, 0.8), turned(gx, 0.6, 0.8), turned(gy, 0.6, 0.8), 167.0);
-    // Beds and joints of tens of metres in the rock, level along the slopes.
     Pattern beds = (Pattern)0;
     beds.v = float4(0.5, 0.5, 0.5, 0.5);
-    const bool east = abs(n.x) > abs(n.z);
-    [branch] if (soil.x > 0.12 || steep > 0.18) {
-        const float2 level = float2(1.0, 2.3);
-        beds = relieved((east ? float2(i.world.z, -i.world.y) : float2(i.world.x, -i.world.y)) * level,
-                        (east ? float2(worldX.z, -worldX.y) : float2(worldX.x, -worldX.y)) * level,
-                        (east ? float2(worldY.z, -worldY.y) : float2(worldY.x, -worldY.y)) * level, 149.0);
-    }
+    [branch] if (soil.x > 0.12 || steep > 0.18) beds = bedded(i.world, worldX, worldY, east);
 
     // ---- grass and soil
     const float green = saturate(soil.z + 0.24 * (mid - 0.5) + 0.26 * (broad.x - 0.5) + 0.22 * (small - 0.5));
@@ -250,7 +288,7 @@ QuenchSurface bay(QuenchSurfaceInput i) {
                                                             0.78 * clumps * smoothstep(0.03, 0.22, bushes), smoothstep(1500.0, 2100.0, range)) * (1.0 - way));
 
     // ---- rock: it breaks through in blocks, grass holds on in the cracks and on the ledges
-    const float strata = valueNoise(float2(h * 0.55 + 1.6 * mid, dot(xz, float2(0.031, 0.022))));
+    const float strata = rockStrata(xz, h, mid);
     const float crack = lerp(far.y, near.y, 0.55 * shows(5.0, w));
     const float ribs = frac(h / 4.3 + 1.9 * mid + 0.5 * small);
     const float ledge = shows(3.0, w) * smoothstep(0.12, 0.30, steep);
@@ -268,21 +306,13 @@ QuenchSurface bay(QuenchSurfaceInput i) {
     }
     float3 stone = bayRock(saturate(0.30 * crack + 0.30 * grain + 0.20 * strata + 0.14 * wide + 0.14 * mid));
     stone *= 1.0 - 0.30 * ledge * (1.0 - smoothstep(0.0, 0.16, ribs)) + 0.10 * ledge * smoothstep(0.7, 1.0, ribs);
-    const float joints = lerp(0.42, 1.16, smoothstep(0.24, 0.62, beds.v.y));
-    // Steep faces: the pattern hangs down the wall, dark where the rain runs.
     [branch] if (steep > 0.22) {
-        const float2 wall = east ? float2(i.world.z, -i.world.y) : float2(i.world.x, -i.world.y);
-        const float2 wx = east ? float2(worldX.z, -worldX.y) : float2(worldX.x, -worldX.y);
-        const float2 wy = east ? float2(worldY.z, -worldY.y) : float2(worldY.x, -worldY.y);
-        const Pattern face = relieved(wall, wx, wy, 3.1), big = relieved(wall, wx, wy, 17.0);
-        const float streak = valueNoise(wall * float2(0.61, 0.055)) * 0.6 + valueNoise(wall * float2(2.3, 0.13)) * 0.4;
+        const Wall wall = hanging(i.world, worldX, worldY, east, strata, w);
         const float on = smoothstep(0.22, 0.42, steep);
-        const float tone3 = saturate(0.34 * face.v.y + 0.40 * big.v.y + 0.22 * strata + 0.32 * (streak - 0.5));
-        stone = lerp(stone, bayRock(tone3), on);
-        const float2 hang = on * rock * (shows(1.1, w) * 0.016 * float2(face.x.y, face.y.y) + shows(5.0, w) * 0.13 * float2(big.x.y, big.y.y));
-        wallBump = east ? float3(0.0, -hang.y, hang.x) : float3(hang.x, -hang.y, 0.0);
+        stone = lerp(stone, bayRock(wall.tone), on);
+        wallBump = on * rock * wall.slope;
     }
-    stone *= joints;
+    stone *= bedJoints(beds.v.y);
     const float2 bank = rock * shows(30.0, w) * 0.85 * float2(beds.x.y, 2.3 * beds.y.y);
     wallBump += east ? float3(0.0, -bank.y, bank.x) : float3(bank.x, -bank.y, 0.0);
     // Lichen above, a dark belt that the spray keeps wet below.

@@ -56,6 +56,7 @@ private:
         glm::vec3 scale{1};
         float half = 0, height = 0, yaw = 0, lot = 0;
         int square = -1; // of a landmark
+        bool sea = false; // a stone that the sea reaches
         float fine = -1, medium = -1; // shares of level 1, and of levels 1 and 2 together
         quench::weather::TreeWind sway{};
         unsigned kind = 0;

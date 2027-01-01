@@ -35,6 +35,7 @@ public:
     // The world is gone and took the bodies with it.
     void forget();
     int count() const { return int(m_bodies.size()); }
+    std::span<const Solid> solids() const { return m_solids; } // as Flora::models
 
     // Whether an aircraft in this pose touches anything. Heights are over the water at rest. `ship` says whether a ship is at a point.
     bool strikes(const glm::mat4& aircraft, const class Yard& yard, const class Docks& docks, const std::function<bool(glm::vec3)>& ship) const;

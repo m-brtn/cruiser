@@ -959,6 +959,36 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - Run `bay_shelter`, `isles_lee` and `menu_lee`, print `bay_shelter_tests table` and `winds`, and look from the piers of the yard and the quays of the port at a storm
   in motion, with `set lee 0` beside it.
 
+## Surf on rocks and walls
+
+- [README](README.md#surf) explains it. Blows, bursts, foam and wet stone belong to Quench. The game says what the coast is, in [BaySurf](src/sections/BaySurf.h).
+  Never name a place, a model or a stone there. A rule asks the map, the plan or the model.
+- A new wall, slope or mole of a plan is found by its model: stone by the words in the names of its finishes (`Footing::of`), solid by its faces. A finish with
+  another name is missed, and a deck that is modelled without its underside looks solid. Print `bay_surf_tests table` after each export and read every row: solid stone
+  in the sea is bed. Decks on piles, walks, rails, lamps, fenders and all that floats never are. From above a deck that is bed would turn the water under it into land.
+- A wall throws water only with a `barrier` row, or where the ground itself is steep. Ask for the row in Saltwind, never add it here.
+- Each change of level of a bed part draws the map of the bed anew. Read `water_bed_draws` from a moving boat, a still eye shows 0. Quench takes the
+  level that is seen, so a part cannot keep one level for this map yet.
+- The maintainer rejected these:
+  - streaks and smear in the burst, as if it were combed or dragged;
+  - a burst that is flat and grainy, without a lit and a shaded side;
+  - white dots for drops;
+  - pieces scattered evenly that appear and vanish in the air: the eye takes them for noise. Each drop has one path until it lands;
+  - a burst that slides aside in one piece as it ends;
+  - white threads drawn into it;
+  - foam on the sea made of small soft clouds. Its net has hard rims and real windows;
+  - water that comes up through a deck or a quay;
+  - foam in a net of lines on steep rock, and white water that stays on the stone. It is clear as soon as the wave drops away.
+- What the maintainer accepted: a smooth white body without grain, clumps and single drops only at its rim, all of it falling straight down. A film for
+  the maintainer is close, slow enough and holds one whole wave. Look at it frame by frame first.
+- Stone that is not bed stays dry and throws no foam. If a mole looks like that, check that the export and the code fit together (`bay_surf_tests table`).
+- Judge it beside photographs of the same kind of shore: a cliff in deep water, a mound of stones and a wall each look different. Link the photographs, never copy them.
+- Look from 10, 30, 100 and 200 m, from a boat, from the top of a mole and from the air, with the sun behind you and against it. Judge at least ten seconds in
+  motion, because a still hides streaks, flicker and bursts that all look alike. Take wind and swell from 100 degrees for the breakwaters of the yard.
+- Look at the calm too: inside the harbours and on a still night nothing flies. Turn it off with `set surf 0` and compare.
+- Its sound waits for the [approval](#sound-approval).
+- Run `bay_surf` and `isles_surf`, and after a change of what is bed also `isles_yard`, `isles_yard_bed` and `isles_port_ships`.
+
 ## Map editor
 
 - The ground and the plants of Great Bay are edited by hand in the [map editor](editor/README.md). Never write over a map in `maps`,

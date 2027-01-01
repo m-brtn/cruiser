@@ -49,6 +49,7 @@
 #include "BayGrass.h"
 #include "BayGulls.h"
 #include "BayShelter.h"
+#include "BaySurf.h"
 #include "BayShowers.h"
 #include "BayStands.h"
 #include "BayWater.h"
@@ -4097,6 +4098,7 @@ public:
                 return m_groveMaps.back()->texture();
             }); !r) return r;
         m_bayBodies.emplace(m_survey, flora, m_bayStands->takeSolids());
+        raiseSurf(*flora);
         m_bayWoods.emplace(s, c.app.jobs(), m_survey, flora);
         Slices::breathe();
         if (auto r = m_bayWoods->init(c.woods, c.woodShade,
@@ -4112,6 +4114,15 @@ public:
         if (auto r = m_baySward->init(c.hillGrass, m_bay->growth(), dunes, m_yard); !r) return r;
         Slices::breathe();
         return markBay(c, s);
+    }
+    // Everything that the sea can strike is known by now.
+    void raiseSurf(const bay::Flora& flora) {
+        m_surf.setDesc(bay::surfOf({.survey = m_survey,
+                                    .stones = std::make_shared<bay::SeaStones>(*m_survey, flora, m_bayBodies->solids()),
+                                    .places = bay::SitePlan::load(),
+                                    .decks = m_wharves,
+                                    .level = m_desc.level,
+                                    .ship = [this](glm::vec3 p) { return m_ships.hits(p); }}));
     }
     // The gulls look for their homes on whatever this map has.
     void settleGulls(bay::Flora& flora) {
@@ -5643,6 +5654,7 @@ public:
         }
         if (m_drone) camera = *m_drone;
         refitDryHull();
+        breakWaves();
         if (m_survey) {
             openToShade(m_freeze || cameraCut ? 1.f : 1.f - std::exp(-float(std::min(frameDt, .1)) / .7f));
             meterView(); // The final eye after switching craft, drone or seat.
@@ -7413,6 +7425,14 @@ public:
         if (name == "wave_height") return double(m_stats.waterHeight);
         if (name == "significant_height") return double(m_waves.significantHeight());
         if (name == "lee") return double(leeAt(m_boat.position));
+        if (name == "surf_places") return double(m_surf.places().size());
+        if (name == "surf_blows") return double(m_surf.count());
+        if (name == "surf_bursts") return double(m_stats.waterBursts);
+        if (name == "surf_under_decks") // places that throw water and have a deck in front of them: none
+            return double(std::ranges::count_if(m_surf.places(), [&](const water::SurfPlace& p) {
+                const glm::vec2 before = glm::vec2(p.position.x, p.position.z) + 1.5f * p.out;
+                return p.wave > .35f && std::ranges::any_of(m_wharves, [&](const bay::Wharf& deck) { return deck.covers(before); });
+            }));
         if (name == "lee_changing") return m_lee.changing() ? 1.0 : 0.0;
         if (name == "lee_seas") return m_lee.seas();
         if (name == "lee_work") return m_lee.lastWork();
@@ -8264,6 +8284,10 @@ public:
             m_leeOff = !*flag;
             return true;
         }
+        if (name == "surf" && flag) {
+            m_surfOff = !*flag;
+            return true;
+        }
         if (name == "lee_live" && flag) {
             m_leeLive = *flag;
             return true;
@@ -9026,6 +9050,7 @@ public:
         m_road = {};
         m_world.reset();
         m_bayBodies.reset();
+        m_surf = {};
         m_yard = {};
         m_docks = {};
         m_wharves.clear(), m_quays.clear();
@@ -14045,6 +14070,14 @@ private:
         m_lee.update(m_waves, dt, c.app.jobs(), c.app.scripted() && !m_leeLive);
         m_scene->setWaterShelter(leeField());
     }
+    // The waves that strike rock, moles and quays around the eye (BaySurf.h). After the camera's last move, for the shores
+    // are followed from there.
+    void breakWaves() {
+        if (!m_survey) return;
+        if (m_surfOff) return m_scene->clearWaterSurf();
+        m_surf.update(m_waves, m_surface, camera.eye());
+        m_scene->setWaterSurf(m_surf);
+    }
     water::ShelterField leeField() const { return m_leeOff ? water::ShelterField{} : m_lee.field(); }
     // The share of the height that is left at a place, and what it makes of the significant height of the open sea.
     float leeAt(glm::vec2 p) const {
@@ -16427,6 +16460,8 @@ private:
     water::Waves m_waves;
     water::Surface m_surface, m_lastSurface; // this frame's waves and the last one's
     bay::BayShelter m_lee; // of the great bay
+    water::Surf m_surf; // of the great bay
+    bool m_surfOff = false;
     bool m_leeOff = false, m_leeLive = false; // for checks: without it, and solved beside the frames as in play
     bool m_made = false;
     struct Tender : Floater {
