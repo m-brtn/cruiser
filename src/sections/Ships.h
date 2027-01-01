@@ -51,7 +51,7 @@ public:
         bool night;
         float dt;         // 0 while the game waits
         std::function<glm::vec3(glm::vec3)> wind; // at a place, m/s, for her flags
-        std::function<float(glm::vec3)> rain;     // at the bridge, for the moving gear
+        std::function<float(glm::vec3)> rain;     // at a moving assembly, in world space
         bool cut = false; // the eye has jumped
         int lampSlots = 35;
         bool mapped = false; // a place on shore uses the shadow maps of the lamps
@@ -71,7 +71,7 @@ public:
         glm::vec3 tint{1};
         int joint = -1, number = 0, lod = -1, loading = -1;
         std::uint8_t when = 7;
-        bool flag = false;
+        bool flag = false, cover = false;
         float bearing = 0; // of a flag in the wind
     };
     struct Ship {
@@ -99,6 +99,7 @@ public:
         std::vector<Member> members;
         std::vector<Member> wholes; // the far models, `reach` is where they begin
         std::vector<float> turned;     // of her joints
+        ShipRoof roof;
         std::vector<float> phase;      // progress of a reciprocating drive
         std::vector<std::uint8_t> changed; // its own movement or that of its parent
         std::vector<glm::mat4> joints; // in her frame

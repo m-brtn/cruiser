@@ -88,6 +88,50 @@ glm::vec2 inSwell(const ShipPlan::Hull& h, float seconds, float height) {
     return most;
 }
 
+void poolRoof(const ShipPlan& ships) {
+    using Way = ShipPlan::Joint::Way;
+    for (const auto& h : ships.hulls) {
+        if (h.kind != "liner") continue;
+        int n = 0;
+        float last = 0;
+        for (const auto& j : h.joints) {
+            if (j.way != Way::Cover) continue;
+            const auto& leaf = j.cover;
+            check(leaf.valid() && j.axis == glm::vec3(0, 0, 1), "aft on a horizontal track");
+            if (n++) check(std::abs(last - leaf.travel - 5.16f) < .001f, "a 140 mm stagger on the 5.30 m pitch at the open stop");
+            last = leaf.travel;
+            ShipRoof drive;
+            check(drive.advance(leaf, false, 0, 0) == 1, "open on a fair day");
+            check(std::abs(drive.advance(leaf, true, 0, leaf.seconds * .5f) - .5f) < .00001f, "half shut at half time");
+            check(drive.advance(leaf, false, 0, 0) == .5f, "a pause holds all the panes");
+            check(drive.advance(leaf, true, 0, leaf.seconds * .5f) == 0, "shut at sea");
+            check(drive.advance(leaf, false, 0, 11) == 0 && drive.advance(leaf, false, .03f, 2) == 0, "a break in a shower");
+            check(drive.advance(leaf, false, 0, 12) == 0, "wait for clear weather");
+            check(std::abs(drive.advance(leaf, false, 0, leaf.seconds * .25f) - trackPosition(.25f, leaf.ramp)) < 1.e-6f,
+                  "the model's travel law on opening");
+            float old = drive.opening(leaf.ramp);
+            check(drive.advance(leaf, false, .8f, .01f) > old, "slow down before reversing under load");
+            check(drive.advance(leaf, false, .8f, 2 * leaf.seconds) == 0, "fully shut again");
+            for (float dt : {1.f/120.f, 1.f/30.f, .103f}) {
+                ShipRoof wet;
+                check(wet.advance(leaf, false, .3f, 0) == 0, "initial rain");
+                wet.advance(leaf, false, 0, 12);
+                float previous = 0;
+                for (int k = 1; k < int(leaf.seconds / dt) + 3; ++k) {
+                    const float x = wet.advance(leaf, false, 0, dt);
+                    const float t = std::min(1.f, float(k)*dt/leaf.seconds);
+                    check(x >= previous && x <= 1 && x - previous <= dt/((1.f-leaf.ramp)*leaf.seconds)+1e-6f,
+                          "the cover stays between the buffers and within the drive speed");
+                    check(std::abs(x-trackPosition(t,leaf.ramp)) < 1e-6f, "all steps follow the same travel");
+                    previous = x;
+                }
+                check(previous == 1 && wet.advance(leaf, false, 0, 1) == 1, "no creeping at the open stop");
+            }
+        }
+        check(n == 4, "four telescoping bays above the indoor pool");
+    }
+}
+
 void bridgeWipers(const ShipPlan& ships) {
     using Way = ShipPlan::Joint::Way;
     for (const auto& hull : ships.hulls) {
@@ -318,6 +362,7 @@ int main() {
     const auto ships = plan();
     motion(ships);
     bridgeWipers(ships);
+    poolRoof(ships);
     berths();
     rope();
     quay("catamaran", 24, 8, 1.9f, 4, 4);

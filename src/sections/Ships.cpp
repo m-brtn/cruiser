@@ -120,7 +120,8 @@ Result<void> Ships::load(Scene& scene, SceneAssets& assets, SurfaceId surface) {
                     }
                     ship.members.push_back({.cuts = {{.model = part.model}}, .local = local, .middle = middle, .half = half, .levels = part.levels,
                                             .reach = part.reach, .tint = part.tint, .joint = part.joint, .number = number++, .when = part.when,
-                                            .flag = part.model.ends_with("-flag")});
+                                            .flag = part.model.ends_with("-flag"),
+                                            .cover = part.joint >= 0 && ship.hull->joints[std::size_t(part.joint)].way == ShipPlan::Joint::Way::Cover});
                 }
         for (const auto& far : row.far) {
             m_hullOf[far.model] = row.hull;
@@ -485,6 +486,7 @@ void Ships::show(SceneAssets& assets, Ship& ship, bool present) {
     ship.burning = 0;
     ship.away = 1e9f;
     ship.drawn = glm::mat4(0);
+    ship.roof = {};
     for (const auto& card : ship.cards) assets.scene().setVisible(card.instance, false);
     for (auto& slot : ship.slots)
         if (slot >= 0) {
@@ -553,7 +555,7 @@ bool Ships::turn(Ship& ship, const View& view) {
         ship.phase.resize(joints.size());
         ship.changed.resize(joints.size());
     }
-    std::optional<float> rain;
+    std::optional<float> rain, cover;
     for (std::size_t k = 0; k < joints.size(); ++k) {
         using Way = ShipPlan::Joint::Way;
         const auto& j = joints[k];
@@ -579,6 +581,17 @@ bool Ships::turn(Ship& ship, const View& view) {
                 if (!rain) rain = ship.state == State::Sea && view.rain ? view.rain(at) : 0.f;
                 ship.turned[k] = j.wiper.advance(ship.phase[k], *rain, dt);
             }
+        } else if (j.way == Way::Cover) {
+            if (!cover) {
+                const auto at = ship.world(j.pivot);
+                if (glm::distance(at, view.eye) * 900.f > (1.1f * j.cover.reach + 26.f) * view.pixelScale) {
+                    ship.roof = {};
+                    cover = 0;
+                } else {
+                    cover = ship.roof.advance(j.cover, ship.state == State::Sea, view.rain ? view.rain(at) : 0.f, dt);
+                }
+            }
+            ship.turned[k] = j.cover.travel * *cover;
         } else if (spin != 0)
             ship.turned[k] = near ? std::remainder(was + 6.f * spin * dt, 360.f) : was;
         else if (first || !near)
@@ -592,7 +605,8 @@ bool Ships::turn(Ship& ship, const View& view) {
     for (std::size_t k = 0; k < joints.size(); ++k) { // a parent comes before its children
         const auto& j = joints[k];
         if (!ship.changed[k]) continue;
-        const bool slides = j.way == ShipPlan::Joint::Way::Slide || j.way == ShipPlan::Joint::Way::Wipe;
+        using Way = ShipPlan::Joint::Way;
+        const bool slides = j.way == Way::Slide || j.way == Way::Wipe || j.way == Way::Cover;
         auto own = glm::translate(glm::mat4(1), slides ? ship.turned[k] * j.axis : j.pivot);
         if (!slides) own = glm::translate(glm::rotate(own, glm::radians(ship.turned[k]), j.axis), -j.pivot);
         ship.joints[k] = j.parent < 0 ? own : ship.joints[std::size_t(j.parent)] * own;
@@ -678,7 +692,16 @@ void Ships::stream(SceneAssets& assets, Ship& ship, const View& view, bool switc
             for (const auto& cut : m.cuts) assets.setVisible(cut.shown, true);
     };
 
-    // One model from afar, or all of her parts. What is there stays until the other has arrived with its maps.
+    const auto distance = [&](const Member& m) {
+        const auto centre = m.cover ? glm::vec3(ship.joints[std::size_t(m.joint)] * glm::vec4(m.middle, 1.f)) : m.middle;
+        return zoom * beyond(eye, centre, m.half);
+    };
+    const auto gone = [&](const Member& m, float d) {
+        return !shiplamps::shows(m.when, ship.state, view.night) || (m.reach > 0 && d > m.reach * (m.lod < 0 ? 1.f : 1.1f));
+    };
+
+    // The opening through a liner's roof stays visible beyond the first whole model. Its moving panes span the change.
+    // What is there stays until the other has arrived with its maps.
     int want = -1;
     for (int k = 0; k < int(ship.wholes.size()); ++k)
         if (shiplamps::shows(ship.wholes[std::size_t(k)].when, ship.state, view.night)) want = k;
@@ -691,29 +714,33 @@ void Ships::stream(SceneAssets& assets, Ship& ship, const View& view, bool switc
         if (ship.afar != want && whole.lod >= 0) {
             reveal(whole);
             if (ship.afar >= 0) drop(assets, ship.wholes[std::size_t(ship.afar)]);
-            for (auto& m : ship.members) drop(assets, m);
+            for (auto& m : ship.members)
+                if (!m.cover) drop(assets, m);
             ship.afar = want;
         }
-        for (auto& m : ship.members) // none, as soon as it stands there
+        for (auto& m : ship.members) {
+            if (m.cover) {
+                const auto d = distance(m);
+                if (gone(m, d)) drop(assets, m);
+                else pick(assets, ship, m, d, true);
+            }
             if (m.flag) {
                 fly(assets, ship, m, view);
             } else {
                 if (moved || changed(m.joint)) place(m);
                 if (switched) colour(m);
             }
+        }
     } else {
         const int before = waiting;
         bool stale = false;
-        const auto gone = [&](const Member& m, float distance) {
-            return !shiplamps::shows(m.when, ship.state, view.night) || (m.reach > 0 && distance > m.reach * (m.lod < 0 ? 1.f : 1.1f));
-        };
         for (auto& m : ship.members) {
-            const float distance = zoom * beyond(eye, m.middle, m.half);
-            if (gone(m, distance)) {
+            const auto d = distance(m);
+            if (gone(m, d)) {
                 stale |= m.lod >= 0 || m.loading >= 0;
                 continue;
             }
-            pick(assets, ship, m, distance, ship.afar < 0);
+            pick(assets, ship, m, d, m.cover || ship.afar < 0);
             if (m.flag) {
                 fly(assets, ship, m, view);
                 continue;
@@ -723,7 +750,7 @@ void Ships::stream(SceneAssets& assets, Ship& ship, const View& view, bool switc
         }
         if (waiting == before && stale)
             for (auto& m : ship.members)
-                if (gone(m, zoom * beyond(eye, m.middle, m.half))) drop(assets, m);
+                if (gone(m, distance(m))) drop(assets, m);
         if (waiting == before && ship.afar >= 0) {
             for (const auto& m : ship.members) reveal(m);
             drop(assets, ship.wholes[std::size_t(ship.afar)]);
@@ -1032,6 +1059,11 @@ std::optional<double> Ships::value(std::string_view name) const {
     if (what == "here") return ship->present;
     if (what == "lod") return ship->afar >= 0 ? 4 + ship->wholes[std::size_t(ship->afar)].lod : ship->lod();
     if (what == "parts") return double(std::ranges::count_if(ship->members, [](const Member& m) { return m.lod >= 0; }));
+    if (what == "roof") {
+        for (const auto& j : ship->hull->joints)
+            if (j.way == ShipPlan::Joint::Way::Cover) return ship->roof.opening(j.cover.ramp);
+        return {};
+    }
     if (what == "wipers") {
         int moving = 0;
         for (std::size_t k = 0; k < ship->turned.size(); ++k)

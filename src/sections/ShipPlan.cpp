@@ -141,12 +141,20 @@ quench::Result<ShipPlan> ShipPlan::parse(std::string_view text) {
             if (!(line >> j.name) || !joint(line, h.joints, j.parent) || !(line >> way >> j.pivot >> j.axis >> j.spin >> j.rest[0] >> j.rest[1] >> j.rest[2]) ||
                 j.axis == glm::vec3(0))
                 return wrong("not a joint, or its parent comes later");
-            const int kind = among(std::array<std::string_view, 5>{"turn", "slide", "shaft", "helm", "wipe"}, way);
+            const int kind = among(std::array<std::string_view, 6>{"turn", "slide", "shaft", "helm", "wipe", "cover"}, way);
             if (kind < 0) return wrong("moves in no known way");
             j.way = Joint::Way(kind);
             if (j.way == Joint::Way::Wipe) {
                 auto& w = j.wiper;
                 if (!(line >> w.stroke >> w.speed >> w.ramp >> w.reach) || !w.valid()) return wrong("not a wiper drive");
+            }
+            if (j.way == Joint::Way::Cover) {
+                auto& c = j.cover;
+                if (!(line >> c.travel >> c.seconds >> c.ramp >> c.reach) || !c.valid()) return wrong("not a roof drive");
+                for (const auto& other : h.joints)
+                    if (other.way == j.way && (other.cover.seconds != c.seconds || other.cover.ramp != c.ramp ||
+                                               other.cover.reach != c.reach || other.pivot != j.pivot))
+                        return wrong("roof sections need one drive");
             }
             j.axis = glm::normalize(j.axis);
             h.joints.push_back(std::move(j));

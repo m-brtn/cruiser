@@ -153,6 +153,22 @@ set(ship_models
     ships/ship-liner-propeller-port-lod1.glb
     ships/ship-liner-propeller-port-lod2.glb
     ships/ship-liner-propeller-port-lod3.glb
+    ships/ship-liner-skylight-1-lod0.glb
+    ships/ship-liner-skylight-1-lod1.glb
+    ships/ship-liner-skylight-1-lod2.glb
+    ships/ship-liner-skylight-1-lod3.glb
+    ships/ship-liner-skylight-2-lod0.glb
+    ships/ship-liner-skylight-2-lod1.glb
+    ships/ship-liner-skylight-2-lod2.glb
+    ships/ship-liner-skylight-2-lod3.glb
+    ships/ship-liner-skylight-3-lod0.glb
+    ships/ship-liner-skylight-3-lod1.glb
+    ships/ship-liner-skylight-3-lod2.glb
+    ships/ship-liner-skylight-3-lod3.glb
+    ships/ship-liner-skylight-4-lod0.glb
+    ships/ship-liner-skylight-4-lod1.glb
+    ships/ship-liner-skylight-4-lod2.glb
+    ships/ship-liner-skylight-4-lod3.glb
     ships/ship-liner-wiper-a01-lod0.glb
     ships/ship-liner-wiper-a01-lod1.glb
     ships/ship-liner-wiper-a01-lod2.glb

@@ -6,6 +6,13 @@
 #include <cmath>
 
 namespace demo::bay {
+// Normalised travel on a track with a short constant-acceleration ramp at each end.
+inline float trackPosition(float t, float ramp) {
+    const float r = 1.f - t;
+    const float x = t < ramp ? .5f * t * t / ramp : r < ramp ? 1.f - ramp - .5f * r * r / ramp : t - .5f * ramp;
+    return x / (1.f - ramp);
+}
+
 struct ShipWiper {
     float stroke = 0, speed = 0, ramp = 0, reach = 0;
 
@@ -13,9 +20,7 @@ struct ShipWiper {
 
     // One stroke takes phase from 0 to 1, the return goes on to 2. Compare port_more_liner_watch.motion.
     float offset(float phase) const {
-        const float t = std::min(phase, 2.f - phase), r = 1.f - t;
-        const float x = t < ramp ? .5f * t * t / ramp : r < ramp ? 1.f - ramp - .5f * r * r / ramp : t - .5f * ramp;
-        return stroke * x / (1.f - ramp);
+        return stroke * trackPosition(std::min(phase, 2.f - phase), ramp);
     }
 
     float advance(float& phase, float rain, float dt) const {
