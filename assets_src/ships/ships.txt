@@ -3,7 +3,10 @@
 relief 0.7 Liner / Canopy
 relief 0.18 Liner / Deck
 relief 0.5 Liner / Elevation glass
+relief 0.72 Liner / Matting
 relief 0.25 Liner / Plating
+relief 0.57 Liner / Sling
+relief 0.28 Liner / Varnish
 relief 1.66 Port / Casting paint
 relief 1.2 Port / Coasters stone
 relief 1.81 Port / Gunmetal
