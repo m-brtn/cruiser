@@ -1,10 +1,12 @@
 # The ships of Great Bay. Written by tools/assets/import_ships.py, never by hand.
 # Metres and degrees in the frame of each ship: X to starboard, Y up from the mean water, Z aft, the origin amidships.
 relief 0.7 Liner / Canopy
+relief 0.55 Liner / Court Marks
 relief 0.18 Liner / Deck
 relief 0.5 Liner / Elevation glass
 relief 0.72 Liner / Matting
 relief 0.78 Liner / Mosaic
+relief 0.92 Liner / Padding
 relief 0.25 Liner / Plating
 relief 0.36 Liner / Pool
 relief 0.64 Liner / Resin
@@ -848,10 +850,10 @@ lead -15.878 6.45 122.4 -1 0 0.03 port any 2
 lead -14.672 6.461 128.753 -0.8 0.213 0.561 port any 2
 lead -7.834 6.468 131.776 -0.148 0.362 0.92 port any 2
 lead -2.269 6.468 132.364 -0.044 0.367 0.929 port any 2
-lamp saloon spa - -14.6 31.2 86 1 0.5972 0.26225 0.09 beam 1 -0.4 0 26 150
-lamp saloon spa - 14.6 31.2 86 1 0.5972 0.26225 0.09 beam -1 -0.4 0 26 150
-lamp saloon spa - -14.6 31.2 94 1 0.5972 0.26225 0.09 beam 1 -0.4 0 26 150
-lamp saloon spa - 14.6 31.2 94 1 0.5972 0.26225 0.09 beam -1 -0.4 0 26 150
+lamp deck spa - -8.766 31.2 84.072 1 0.87962 0.71569 0.09 beam 0.799 -0.328 0.504 43 116
+lamp deck spa - 8.766 31.2 84.072 1 0.87962 0.71569 0.09 beam -0.799 -0.328 0.504 43 116
+lamp deck spa - -8.766 31.2 91.478 1 0.87962 0.71569 0.09 beam 0.799 -0.328 -0.504 43 116
+lamp deck spa - 8.766 31.2 91.478 1 0.87962 0.71569 0.09 beam -0.799 -0.328 -0.504 43 116
 lamp anchor spa - 0 22.68 133.22 0.93011 0.95597 0.94731 0.1 round 0 360
 lamp anchor spa - 0 27.32 -127.6 0.93011 0.95597 0.94731 0.1 round 0 360
 lamp saloon spa - -7.83 31.764 16.597 1 0.5972 0.26225 0.119 beam 0.573 -0.819 0 112 98
@@ -870,6 +872,10 @@ lamp saloon spa - 8.65 32.34 8.217 1 0.5972 0.26225 0.085 beam 1 -0.3 0 22 150
 lamp saloon spa - 8.65 32.34 -0.467 1 0.5972 0.26225 0.085 beam 1 -0.3 0 22 150
 lamp saloon spa - -3.203 29.727 -29.35 1 0.5972 0.26225 0.14 beam 0 -1 0 44 142
 lamp saloon spa - 3.203 29.727 -29.35 1 0.5972 0.26225 0.14 beam 0 -1 0 44 142
+lamp deck spa - -8.4 33.94 59.43 1 0.87962 0.71569 0.097 beam 0.758 -0.475 0.447 101 108
+lamp deck spa - -8.4 33.94 74.585 1 0.87962 0.71569 0.097 beam 0.758 -0.475 -0.447 101 108
+lamp deck spa - 8.4 33.115 59.43 1 0.87962 0.71569 0.097 beam -0.758 -0.475 0.447 101 108
+lamp deck spa - 8.4 33.115 74.585 1 0.87962 0.71569 0.097 beam -0.758 -0.475 -0.447 101 108
 lamp saloon spa - -14.04 29.769 -28.55 1 0.5972 0.26225 0.106 beam 0.42 -1 0 49 137
 lamp saloon spa - -14.04 29.769 -22.7 1 0.5972 0.26225 0.106 beam 0.42 -1 0 49 137
 lamp saloon spa - -14.04 29.769 -16.85 1 0.5972 0.26225 0.106 beam 0.42 -1 0 49 137
