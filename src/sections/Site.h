@@ -60,6 +60,7 @@ public:
         std::array<int, 2> marks{-1, -1}; // flashing lenses in it, the first one on the side of -X of the plan
         int call = SitePlan::kAlways; // what stands on a quay for a ship, and leaves with her
         int afloat = -1;              // the boat that it belongs to
+        bool bed = false;             // stone that stands in the sea: the waves break on it (BaySurf.h)
     };
     // An open boat that the plan moors in the water, bow to +Z of her model. The sea rocks her. Her heading stays that of the plan,
     // also at a buoy, which is a simplification.

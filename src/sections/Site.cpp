@@ -65,6 +65,7 @@ bool Site::stream(SceneAssets& assets, Part& part, const glm::mat4& pose, float 
             // each mesh against the light and its apparent size. Only the
             // camera-facing glints have no physical surface at any distance.
             if (part.optics) assets.setCastsShadows(part.next, false);
+            if (part.bed) assets.setWaterBed(part.next, true);
             part.loading = want;
         }
         if (assets.model(part.next).ready()) {
