@@ -274,6 +274,11 @@ void beside() {
         const float across = glm::dot(glm::vec2(l.eye.x, l.eye.z) - at, starboard);
         check(std::abs(across - 4.5f) < .01f && l.chock.x > 0, "from the side that lies there to the near side of the barge", across);
     }
+    auto boat = hull("fishing-boat", 9.6f, 3.05f, 1.05f);
+    for (const float side : {-1.f, 1.f})
+        boat.leads.push_back({.at = {side * 1.15f, 1.1f, 4.5f}, .out = {side, 0, 0}, .side = side < 0 ? Side::Port : Side::Starboard, .use = Use::Stern, .lines = 1});
+    const auto cleats = shiplines::chocks(boat, at, yaw, at + 3.f * starboard);
+    check(cleats.size() == 1 && std::abs(glm::dot(glm::vec2(cleats[0].neck.x, cleats[0].neck.z) - at, starboard) - 1.15f) < .01f, "a line to a boat goes round the cleat on her rail", double(cleats.size()));
 }
 } // namespace
 
