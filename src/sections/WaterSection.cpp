@@ -4190,6 +4190,7 @@ public:
             // All places live on the same slots for lamps and shadow maps. The nearest one takes what it needs.
             bay::Site::View view{eye, camera.target, m_desc.level, m_lampsOn, m_weather, fresher, dt, slots};
             view.seconds = sectionTime;
+            view.sea = [this](glm::vec2 p) { return waterAt(p); };
             std::vector<std::pair<float, bay::Port*>> order{{glm::distance(glm::vec2(eye.x, eye.z), bay::Yard::quay), nullptr}};
             for (auto& place : m_docks.all()) order.push_back({place.lampDistance(eye), &place});
             std::ranges::sort(order, {}, &std::pair<float, bay::Port*>::first);
@@ -7282,6 +7283,8 @@ public:
             if (what == "shadow_pools") return port.shadowPools;
             if (what == "lit") return port.lit;
             if (what == "glints") return port.glints;
+            if (what == "boats") return port.boats.size();
+            if (what == "rocking") return std::ranges::count_if(port.boats, &bay::Site::Boat::stirred);
             if (what == "marks") return port.marks.size();
             if (what == "flashing") return std::ranges::count_if(port.marks, [](const auto& m) { return m.glow > 0; });
             if (what == "clearance") return port.closest;

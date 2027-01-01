@@ -99,6 +99,10 @@ void motion(const ShipPlan& ships) {
     check(still.x < .08f && still.y < .1f, "the liner hardly stirs in a swell of 1 m", still.x);
     check(rocked.x > .42f && rocked.x < .75f, "the catamaran rides over it", rocked.x);
     check(rocked.y > 8 * still.y, "and pitches with it", rocked.y);
+    // A small open boat follows every wave that is longer than she is (Site::launch).
+    const auto pirogue = hull("boat", 8.4f, 2, .36f, 1.76f, .57f);
+    check(ShipMotion::of(pirogue).period.x > 2 && ShipMotion::of(pirogue).period.x < 3.5f, "an open boat rolls in some 3 s", ShipMotion::of(pirogue).period.x);
+    check(inSwell(pirogue, 4, .4f).x > .15f && inSwell(pirogue, 4, .4f).x < .3f, "and rides over waves of 25 m", inSwell(pirogue, 4, .4f).x);
     // In a swell as long as she is tall in the chart room of the world, 20 s, the liner goes up and down with it as well.
     check(inSwell(liner, 22, 1).x > .3f, "only a very long swell lifts the liner", inSwell(liner, 22, 1).x);
     for (const auto& ship : ships.ships) {

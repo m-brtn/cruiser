@@ -76,6 +76,7 @@ Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface) {
         if (part.optics) part.reach = std::max(part.reach, 120000.f); // each glare fades at the horizon by itself
         if (part.flag) part.phase = .341f * part.at.z;
         part.call = p.call;
+        if (p.at.y == 0 && p.model.find("fishing-boat") != std::string::npos) m_site.launch(part);
         if (const float holds = strength(p.model); holds > 0 && p.call == SitePlan::kAlways) {
             const Post post{part.at + glm::vec3(0, .55f * p.size.y, 0), part.at.y, holds, part.at + glm::vec3(0, .55f * p.size.y, 0),
                             .3f * std::min(p.size.x, p.size.z)};
