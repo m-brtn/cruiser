@@ -617,7 +617,6 @@ ferry slips, a pier for small boats and the first streets behind them. There is 
   and in rain. Measure the frame at the port again once they stand there.
 - [ ] **Lights that flash**, on the quay heads and on the cranes. The plan knows only steady ones.
 - [ ] **Glass to look through.** The finishes of the port have opaque windows only.
-- [ ] **Ferry yard and road.** One corner of the ferry yard comes within 3 m of the middle of the public road, which lies 1.2 m higher there.
 - [ ] **Ships at the berths**, together with [the traffic](#traffic-in-great-bay).
 
 ### The north of Great Bay

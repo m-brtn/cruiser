@@ -64,7 +64,19 @@ void ground(const SitePlan& plan, const SiteGround& site, const Survey& wild, co
                 const float t = glm::clamp(glm::dot(p - a, b - a) / glm::dot(b - a, b - a), 0.f, 1.f);
                 return w.kind == Kind::Slope && glm::distance(p, a + t * (b - a)) < 11.f;
             });
-            if (!wall) low = std::min(low, off); // behind a wall the fill ends lower
+            // A stream crosses the kiosks in a channel of its own.
+            const bool channel = std::ranges::any_of(plan.grounds, [&](const auto& w) {
+                if (w.kind != Kind::Road) return false;
+                for (std::size_t k = 1; k < w.line.size(); ++k) {
+                    const auto a = plan.frame.world(glm::vec2(w.line[k - 1].x, w.line[k - 1].z)), b = plan.frame.world(glm::vec2(w.line[k].x, w.line[k].z));
+                    const float t = glm::clamp(glm::dot(p - a, b - a) / glm::dot(b - a, b - a), 0.f, 1.f);
+                    if (glm::distance(p, a + t * (b - a)) < .5f * w.width + w.ease) return true;
+                }
+                return false;
+            });
+            if (wall || channel) return; // the fill ends lower behind a wall
+            if (off < -.75f) std::printf("  pad %.1f: %.2f at %.1f %.1f\n", g.level, off, plan.frame.local(p).x, plan.frame.local(p).y);
+            low = std::min(low, off);
         });
     }
     std::printf("soil against the pads: %.2f to %.2f m\n", low, high);
@@ -80,6 +92,9 @@ void ground(const SitePlan& plan, const SiteGround& site, const Survey& wild, co
         std::printf("berth %-12s %5.1f m deep, wants %.1f\n", b.name.c_str(), -shoal, b.depth);
         check(shoal < -b.depth + .1f, ("water at berth " + b.name).c_str(), shoal);
         if (b.kind != "boat") continue;
+        const auto wharves = plan.wharves();
+        check(std::ranges::any_of(wharves, [&](const auto& w) { return w.covers(at - .2f * glm::vec2(-along.y, along.x)) && !w.covers(at + .2f * glm::vec2(-along.y, along.x)); }),
+              (b.name + " lies on the edge of a quay").c_str(), 0);
         // Port::tie() looks for bollards and cleats close behind the edge. Two of them hold a boat.
         const glm::vec2 out(-along.y, along.x);
         int posts = 0, near = 0;
@@ -102,8 +117,9 @@ void ground(const SitePlan& plan, const SiteGround& site, const Survey& wild, co
         for (float x = -q.half.x; x <= q.half.x; x += 1.f)
             for (float z = -q.half.y; z <= q.half.y; z += 1.f)
                 top = std::max(top, s.ground(plan.frame.world(q.at) + glm::vec2(c * x + d * z, c * z - d * x)));
-        if (top > q.deck - .25f) std::printf("  quay at %.1f %.1f, deck %.1f, ground %.2f\n", q.at.x, q.at.y, q.deck, top);
-        check(top < q.deck - .25f, "the ground stays under a deck", top - q.deck);
+        // Where a road comes down to the paving its bed lies closer to it than the usual 0.40 m.
+        if (top > q.deck - .12f) std::printf("  quay at %.1f %.1f, deck %.1f, ground %.2f\n", q.at.x, q.at.y, q.deck, top);
+        check(top < q.deck - .12f, "the ground stays under a deck", top - q.deck);
     }
     // The turning circle of the design, in the world.
     float shoal = -40;

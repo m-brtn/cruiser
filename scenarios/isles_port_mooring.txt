@@ -13,9 +13,9 @@ until assets_loading == 0 60
 wait .6
 until bay_ready == 1 60
 expect yard_can_moor == 0
-set boat_x -788.129
-set boat_z -5013.874
-set boat_yaw 145.238
+set boat_x -788.132
+set boat_z -5013.877
+set boat_yaw 145.248
 wait 1.2
 until bay_ready == 1 60
 expect yard_depth > 1.2
@@ -25,7 +25,7 @@ tap K
 wait 5
 expect yard_moored == 1
 capture moored.png
-set drone -780.74,4.2,-5008.74,304.76,-18.43,50
+set drone -780.74,4.2,-5008.75,304.75,-18.43,50
 wait .35
 until bay_ready == 1 60
 until assets_loading == 0 60

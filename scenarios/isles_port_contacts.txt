@@ -61,7 +61,7 @@ capture landing.png
 wait 1
 set boat_x -751.379
 set boat_z -5013.030
-set boat_yaw 55.238
+set boat_yaw 55.248
 wait .6
 until bay_ready == 1 60
 down W
