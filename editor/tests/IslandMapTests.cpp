@@ -183,9 +183,9 @@ void natural(IslandMap& map, const Survey& first, const State& start, glm::vec2 
     float leftover = 0;
     for (float x = -140; x <= 140; x += 8) {
         const glm::vec4 on = map.working().plantsAt(slope + glm::vec2(x, 0));
-        leftover = std::max({leftover, on.x, on.y, on.z});
+        leftover = std::max({leftover, on.x, on.y, on.z, on.w});
     }
-    check(leftover < .04f, "no floor of a wood, scrub or rock is left on it", leftover);
+    check(leftover < .04f, "no floor of a wood, scrub, rock or sand is left on it", leftover);
     back("back");
 
     std::printf("        the bed of the sea\n");

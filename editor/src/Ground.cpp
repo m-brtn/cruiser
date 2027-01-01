@@ -653,7 +653,7 @@ void IslandMap::grade(glm::vec2 from, float fromHeight, glm::vec2 to, float toHe
             const float w = on(p);
             if (w <= 0) return;
             auto &plants = m_survey.plants[k], &nature = m_survey.nature[k];
-            plants = bytesOf(shares(plants) * glm::vec4(glm::vec3(1 - w), 1));
+            plants = bytesOf(shares(plants) * (1 - w));
             nature.x = byteOf(glm::mix(shares(nature).x, .34f + .12f * noise(p / 41.f, 95), .85f * w));
         });
         changedAt(core);
