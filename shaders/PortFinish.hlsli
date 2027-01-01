@@ -314,3 +314,26 @@ QuenchSurface portWindow(QuenchSurface s, QuenchSurfaceInput i, float night) {
     s.coatReflectance = .055;
     return s;
 }
+
+// A pane that one looks through: a cab, a booth, the control room. Salt and dust lie on it in faint runs, more of them
+// low down. From the side it is a mirror. params[2].y: how far off it has closed, over the detail of the part, because
+// the coarse levels have a dark sheet in its place.
+QuenchSurface portPane(QuenchSurface s, QuenchSurfaceInput i, float detail) {
+    const float2 p = portPlan(i.world);
+    const float along = dot(p, abs(dot(i.normal, portAxis())) > .7 ? float2(0, 1) : float2(1, 0));
+    const float runs = valueNoise(float2(along * 23., i.world.y * 1.7)), film = valueNoise(float2(along * 1.3, i.world.y * .9) + 7.3);
+    const float dirt = smoothstep(.45, .95, runs) * .5 + .35 * film;
+    const float grazing = pow(1. - saturate(abs(dot(i.view, i.normal))), 4.);
+    s.opacity = lerp(s.opacity + .11 * dirt, .92, grazing);
+    s.albedo = lerp(float3(.03, .034, .034), float3(.27, .26, .23), saturate(1.4 * dirt));
+    s.coat = 1.;
+    s.coatRoughness = .035 + .16 * dirt;
+    s.coatReflectance = .055;
+    const float closes = quenchMaterial.params[2].y;
+    if (closes > 0.) {
+        const float shut = smoothstep(.55, .95, distance(i.world, quenchFrame.cameraPos.xyz) / (closes * detail));
+        s.opacity = lerp(s.opacity, 1., shut);
+        s.albedo = lerp(s.albedo, float3(.024, .028, .029), shut);
+    }
+    return s;
+}

@@ -42,6 +42,8 @@ QuenchSurface portSurface(QuenchSurfaceInput i) {
         s.emissive += lit * i.color.rgb * 11.;
     } else if (kind == 8.) {
         return portWindow(s, i, night);
+    } else if (kind == 13.) {
+        return portPane(s, i, i.custom.w < -9999. ? 1. : max(i.custom.y, .1));
     } else if (kind == 10.) {
         // Concrete cast in place. The scan repeats every five metres and a quay is four hundred long.
         const float2 p = portPlan(i.world);

@@ -48,6 +48,7 @@ Result<void> Port::load(Scene& scene, const std::optional<SitePlan>& plan, Surfa
         part.pitch = glm::radians(p.pitch);
         part.zone = int(zone);
         part.tint = glm::vec4(p.tint, 1);
+        part.note.x = p.detail; // for the panes that close with the distance (port.hlsl)
         part.optics = p.model.starts_with("port-glow");
         part.flag = p.model.starts_with("port-flag");
         if (part.optics) part.reach = std::max(part.reach, 120000.f); // each glare fades at the horizon by itself
@@ -129,6 +130,7 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
         float kind;
         bool ground = false; // puddles stand on it
         bool sea = false;    // stands over the water, which throws its net of light at it
+        float closes = 0;    // a pane that one looks through: where it has grown opaque, over the detail of its part (m)
     };
     constexpr std::array kinds{
         Kind{"Broomed concrete", 1, true}, Kind{"Asphalt", 2, true},
@@ -138,6 +140,10 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
         Kind{"Quay concrete", 10, false, true}, Kind{"Old quay concrete", 10, false, true},
         Kind{"Line paint", 11, true},      Kind{"Cladding", 12},
         Kind{"Fender rubber", 0, false, true},  Kind{"Timber", 0, false, true},
+        // Closed panes stand in for these from the third level on, so they close on the way there. The glass of the
+        // front stays open as far as its rooms are drawn.
+        Kind{"Clear pane", 13, false, false, 95}, Kind{"Vehicle glass", 13, false, false, 95},
+        Kind{"Front glass", 13},                  Kind{"Front glass, tinted", 13},
     };
     const auto kind = std::ranges::find(kinds, name, &Kind::name);
     if (kind == kinds.end()) return;
@@ -147,6 +153,15 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
     if (name == "Cladding") {
         m.params[0].x = distant ? kind->kind : 0.f;
         m.params[2].x = .207f; // metres from rib to rib, as in Saltwind's port_materials.py
+    }
+    if (kind->kind == 13) {
+        // The sheet darkens what lies behind it and mirrors the sky. Only the dirt on it takes the light like paint.
+        m.blend = BlendMode::AlphaBlend;
+        m.paneOpacity = glm::clamp(m.baseColor.a, .08f, .9f);
+        m.clearCoat = 1.f;
+        m.clearCoatRoughness = .04f;
+        m.clearCoatReflectance = .055f;
+        m.params[2].y = kind->closes;
     }
     if (name == "Glare") m.blend = BlendMode::AlphaBlend;
     // The emitter stands in its lens. A shadow of the glass would cover the whole beam.
