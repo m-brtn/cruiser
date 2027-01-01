@@ -180,6 +180,12 @@ void natural(IslandMap& map, const Survey& first, const State& start, glm::vec2 
     map.end();
     check(std::abs(map.height(slope) - ledge - 3) < .2f && std::abs(map.height(slope + glm::vec2(100, 10)) - ledge - 5) < .2f, "a strip is even", map.height(slope));
     check(landOf(map, first, slope, 520).walls < .12f, "and so has a strip", landOf(map, first, slope, 520).walls);
+    float leftover = 0;
+    for (float x = -140; x <= 140; x += 8) {
+        const glm::vec4 on = map.working().plantsAt(slope + glm::vec2(x, 0));
+        leftover = std::max({leftover, on.x, on.y, on.z});
+    }
+    check(leftover < .04f, "no floor of a wood, scrub or rock is left on it", leftover);
     back("back");
 
     std::printf("        the bed of the sea\n");

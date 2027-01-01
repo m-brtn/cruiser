@@ -13,6 +13,9 @@ float holdAt(glm::vec2 p) {
 }
 // How much of a shore a brush makes at the water: long beaches here, none on a rocky stretch.
 float flatAt(glm::vec2 p) { return .82f * glm::smoothstep(-.42f, .22f, layers(p / 230.f, 3, 811)); }
+// Where a cut lets the sea in: beaches along some three fifths of the new shore, rocky capes between them. It follows the
+// noise of flatAt and of the stony shores in dress(), and a shorter one, or a cove gets only one kind. 0: a cape.
+float beachAt(glm::vec2 p) { return glm::smoothstep(-.28f, .14f, layers(p / 230.f, 2, 811) + .40f * noise(p / 140.f, 823)); }
 
 // Lumps and hollows of a hill that a brush lifts, as a share of its height.
 float lumpsAt(glm::vec2 p, float radius) { return 1.3f * layers(p / (.58f * radius) + 3.f, 3, 61); }
@@ -203,6 +206,8 @@ void IslandMap::islet(const Dab& dab, float metres, float under) {
     }
     float most = 1;
     for (std::size_t k = 0; k < f.now.size(); ++k) most = std::max(most, m_base[k] - f.was[k]);
+    // Nobody sees what happens in deep water, so it takes a third of the time there.
+    metres *= 1.f + 2.f * glm::smoothstep(1.f, 8.f, -ground(dab.at));
     for (int z = 0; z < f.h; ++z)
         for (int x = 0; x < f.w; ++x) {
             const auto k = f.at(x, z);
@@ -256,7 +261,7 @@ float IslandMap::bankReach(const Area& area, const std::function<float(glm::vec2
 // Carries the banks of a cut and of a fill out into the land. m_cap and m_base hold what the brush wants where it works
 // and stay open elsewhere. From there each cell may stand as much higher or lower than its neighbour as the place bears,
 // always a bit steeper than the hill itself, so that every bank meets the hill. beach: a cut that lets the sea in begins
-// with a shore.
+// with a shore, which is a beach here and rock there.
 void IslandMap::bank(const Relief& f, const Area& core, float reach, float slope, float fill, bool beach) {
     // Wide banks are carried on every other cell. A cell of the brush itself keeps its own height.
     const int part = f.now.size() > 60000 ? 2 : 1, w = (f.w + part - 1) / part, h = (f.h + part - 1) / part;
@@ -281,7 +286,8 @@ void IslandMap::bank(const Relief& f, const Area& core, float reach, float slope
             m_hold[k] = cuts.at(x * part, z * part), m_load[k] = fills.at(x * part, z * part);
         }
     if (beach) {
-        const Slow flats(f, 4, [&](int x, int z) { return flatAt(placeIn(f, x, z)); });
+        // How flat a beach is, and below 0 how much of a cape.
+        const Slow flats(f, 4, [&](int x, int z) { return glm::mix(-1.f, flatAt(placeIn(f, x, z)), beachAt(placeIn(f, x, z))); });
         for (int z = 0; z < h; ++z)
             for (int x = 0; x < w; ++x) m_shore[std::size_t(z) * std::size_t(w) + std::size_t(x)] = flats.at(x * part, z * part);
     }
@@ -313,7 +319,10 @@ void IslandMap::bank(const Relief& f, const Area& core, float reach, float slope
                     const float length = way.length * cell;
                     if (cap[q] < top) {
                         float s = m_hold[k];
-                        if (beach) s = glm::mix(.05f + .11f * (1.f - m_shore[k]), s, glm::smoothstep(.4f + 1.4f * m_shore[k], 1.6f + 3.f * m_shore[k], cap[q]));
+                        if (beach) {
+                            const float flat = std::max(m_shore[k], 0.f), foot = m_shore[k] < 0 ? glm::mix(.16f, s, -m_shore[k]) : .05f + .11f * (1.f - flat);
+                            s = glm::mix(foot, s, glm::smoothstep(.4f + 1.4f * flat, 1.6f + 3.f * flat, cap[q]));
+                        }
                         top = std::min(top, cap[q] + s * length);
                     }
                     if (base[q] > low) low = std::max(low, base[q] - m_load[k] * length);
@@ -432,7 +441,9 @@ void IslandMap::depth(const Dab& dab, float metres, float strength, bool shoreSt
         for (int z = 0; z < f.h; ++z)
             for (int x = 0; x < f.w; ++x) {
                 const glm::vec2 p = placeIn(f, x, z);
-                const float w = dab.weight(p);
+                float w = dab.weight(p);
+                // Capes stand out into the water, by up to a sixth of the radius. No shore runs along the ring.
+                if (!shoreStays) w -= .30f * (1.f - beachAt(p)) * (1.f - w);
                 if (w <= 0) continue;
                 const auto k = f.at(x, z);
                 const float bed = metres * (1.f + uneven * bars.at(x, z));
@@ -630,19 +641,23 @@ void IslandMap::grade(glm::vec2 from, float fromHeight, glm::vec2 to, float toHe
         }
     dress(put(f));
     if (!clears) return;
-    const auto on = [&](glm::vec2 p) {
+    const auto on = [=, this](glm::vec2 p) {
         const float t = glm::clamp(glm::dot(p - from, way) / length2, 0.f, 1.f);
         return glm::smoothstep(6.f, 2.f, glm::distance(p, from + t * way) - .5f * width) * freedom(p);
     };
     (void)cut(core, on, 1, true, true, true, 1);
-    // A made bed is bare soil or short grass of one kind, not the stripes of what it cut through.
-    halvesOf(core, [&](std::size_t k, int, int, glm::vec2 p) {
-        const float w = on(p);
-        if (w <= 0) return;
-        auto& rock = m_survey.plants[k].z;
-        rock = std::uint8_t(float(rock) * (1 - w));
-        auto& green = m_survey.nature[k].x;
-        green = std::uint8_t(glm::mix(float(green), 255.f * (.34f + .12f * noise(p / 41.f, 95)), .85f * w));
-    });
+    // A made bed is bare soil or short grass of one kind, not the stripes of what it cut through. The end of the stroke
+    // dresses the ground anew from what was there before, so this comes after it.
+    m_stroke->made = [this, core, on] {
+        halvesOf(core, [&](std::size_t k, int, int, glm::vec2 p) {
+            const float w = on(p);
+            if (w <= 0) return;
+            auto &plants = m_survey.plants[k], &nature = m_survey.nature[k];
+            plants = bytesOf(shares(plants) * glm::vec4(glm::vec3(1 - w), 1));
+            nature.x = byteOf(glm::mix(shares(nature).x, .34f + .12f * noise(p / 41.f, 95), .85f * w));
+        });
+        changedAt(core);
+        for (auto& copy : m_copies) copy.stale.add(core);
+    };
 }
 } // namespace editor

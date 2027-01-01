@@ -288,6 +288,7 @@ Area IslandMap::takeChanged() { return std::exchange(m_changed, {}); }
 void IslandMap::end() {
     if (!m_stroke) return;
     if (!m_stroke->moved.empty()) finish();
+    if (m_stroke->made) m_stroke->made();
     Area lit = m_stroke->moved;
     lit.add(m_stroke->shaded);
     if (!lit.empty()) openSky(lit.grown(240.f));

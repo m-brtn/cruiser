@@ -214,6 +214,7 @@ private:
         float lifted = 0;  // metres that Raise has asked for
         bool wild = false; // new land gets wild plants
         std::vector<float> shape; // the dab that m_cap and m_base belong to
+        std::function<void()> made; // the cover that a strip lays, over what the ground would wear by itself
     };
 
     IslandMap() = default;

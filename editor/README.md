@@ -44,13 +44,13 @@ which one you see. The damaged file stays until you save, then it goes to `maps/
 
 | Tool | What it does |
 | --- | --- |
-| Raise / lower | Lifts the ground until it rests, some 0.4 of the radius higher. Out of the sea comes an islet. With Option it sinks, land down to a bay of 4 m. **Allow cliffs** lets it grow on without slides |
+| Raise / lower | Lifts the ground until it rests, some 0.4 of the radius higher. Out of the sea comes an islet, some 0.3 of the radius high. With Option it sinks, land down to a bay of 4 m. **Allow cliffs** lets it grow on without slides |
 | Smooth | Takes edges and lumps off the ground and the sea bed |
 | Mountain | Pulls up a mountain with ridges and valleys. A stroke makes a range. It rests at about 0.3 of the radius, so a wider brush makes a higher one |
 | Plain | Levels the ground to the height where you press, or to a fixed one. **Banks** is the slope that leads up or down to the old ground, past the ring where the hill is high |
 | Road or runway bed | An even strip from one end to the other, with banks. It stays 2.8 m above the sea and clears its plants. The label at the pointer tells the deepest cut and the highest fill |
 | Rain wear | Gullies where water collects and fans of soil at their feet. The ridges between them stay |
-| Water depth | Digs or fills to a depth. **Uneven bed** gives it bars and hollows. It leaves the shoreline alone unless you allow it. Then the ring is the width of the water, and the land beside it falls to a new shore |
+| Water depth | Digs or fills to a depth. **Uneven bed** gives it bars and hollows. It leaves the shoreline alone unless you allow it. Then the ring is the width of the water, and the land beside it falls to a new shore, with beaches here and rocky capes there |
 | Grass, sand, rock | Paints the cover, also seagrass. Grass ends above the waves |
 | Flowers | Daisies, dune meadow, or a place that stays bare |
 | Forest | Thirteen mixes of trees, palms, bushes and stones. They keep their distance from each other, also when you hold the button |

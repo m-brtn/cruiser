@@ -1294,7 +1294,7 @@ private:
         switch (m_tool) {
         case Tool::Raise:
             ImGui::Checkbox("Allow cliffs", &m_cliffs);
-            if (!m_cliffs) ImGui::TextDisabled("Rests about %.0f m higher.", .42f * b.radius);
+            if (!m_cliffs) ImGui::TextDisabled("Rests about %.0f m higher, an islet\nabout %.0f m over the water.", .42f * b.radius, .30f * b.radius);
             break;
         case Tool::Mountain:
             ImGui::TextDisabled("Rests about %.0f m high. A wider\nbrush makes a higher one.", .31f * b.radius);
