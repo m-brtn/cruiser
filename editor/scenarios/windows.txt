@@ -43,8 +43,15 @@ expect d_plants == 1
 click @tool:place
 wait 0.3
 expect d_plants == 1
-# The overview jumps to the headland.
+# The overview jumps to the headland, also from a low flight, and stays well over the trees.
 click 1416 700
 wait 0.3
 capture w8-jump.png
+eye 0 25 -3300 0 -8
+until settled == 1 60
+click 1416 700
+wait 0.3
+expect eye_up > 39
+until settled == 1 60
+capture w9-jump-low.png
 quit

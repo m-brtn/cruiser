@@ -1,6 +1,8 @@
 #include "Stage.h"
 
+#include "Demo.h"
 #include "sections/BayWater.h"
+#include "sections/LightStation.h"
 #include "sections/RoadAggregate.h"
 #include "sections/SeaLight.h"
 #include "sections/StrandKey.h"
@@ -11,12 +13,15 @@
 #include <demo_baywood_shaders.h>
 #include <demo_canopy_shaders.h>
 #include <demo_plants_shaders.h>
+#include <demo_sand_shaders.h>
 #include <demo_yard_shaders.h>
 #include <demo_port_shaders.h>
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include <algorithm>
 #include <format>
+#include <utility>
 
 namespace editor {
 using namespace quench;
@@ -73,6 +78,7 @@ Result<void> Stage::init() {
     yard.name = "Saltwind yard";
     m_yardSurface = surface(yard);
     m_portSurface = surface(describe(sh::demo_port, "Port of Great Bay"));
+    m_tower = surface(describe(sh::demo_sand, "light tower"));
     if (!missing.empty()) return Error{missing};
 
     Scene& s = *m_scene;
@@ -101,7 +107,40 @@ Result<void> Stage::init() {
     m_weather.setTime(900.);
     light({});
     m_summits.load(*m_assets, level());
+    return raiseLighthouse();
+}
+
+// The tower of the game (WaterSection::raiseLight) without its beam.
+Result<void> Stage::raiseLighthouse() {
+    const demo::LightStation station;
+    struct Part {
+        const MeshData* mesh;
+        float code; // of lightStation() in sand.hlsl
+        const char* name;
+    };
+    for (const auto& [mesh, code, name] : {Part{&station.wall, 3, "light tower"}, Part{&station.fittings, 4, "gallery"}, Part{&station.glass, 5, "lantern panes"},
+                                           Part{&station.lens, 6, "Fresnel optic"}}) {
+        const auto id = m_scene->addMesh(mesh->desc(name));
+        if (!id) return Error{id.error()};
+        const bool clear = code == 5;
+        const auto material = m_scene->addMaterial({.surface = m_tower,
+                                                    .blend = clear ? BlendMode::AlphaBlend : BlendMode::Opaque,
+                                                    .shadows = clear ? ShadowMode::None : ShadowMode::Auto,
+                                                    .params = {glm::vec4(0), glm::vec4(code, 0, 0, 0)},
+                                                    .name = name});
+        m_lighthouse.push_back(m_scene->addInstance({.mesh = *id, .material = material, .castsShadows = !clear}));
+    }
     return {};
+}
+
+void Stage::seatLighthouse(const Survey& survey) {
+    const auto& site = *std::ranges::find(IslandMap::keeps(), std::string_view("Lighthouse"), [](const auto& k) { return std::string_view(k.name); });
+    const glm::vec3 foot(site.at.x, level() + survey.height(site.at) + .12f, site.at.y);
+    for (const auto id : m_lighthouse) {
+        m_scene->setTransform(id, demo::placed(foot));
+        // The lens takes the way of its beam in place of the foot. It only glows here, at night.
+        m_scene->setInstanceColor(id, glm::vec4(1), id == m_lighthouse.back() ? glm::vec4(0, 1, 0, m_night) : glm::vec4(foot, 0));
+    }
 }
 
 // The dune meadow and the daisies, as WaterSection::loadStrandPlants sets them up.
@@ -161,6 +200,7 @@ Result<void> Stage::show(std::shared_ptr<const Survey> survey, std::shared_ptr<c
     (void)m_stands->takeSolids();
     m_woods.emplace(s, m_app.jobs(), survey, flora);
     if (auto r = m_woods->init(m_woodsSurface, m_woodShade, {m_pictures, m_relief, m_bay->growth(), m_patterns}); !r) return r;
+    seatLighthouse(*survey);
     m_sward.emplace(s, survey, *flora);
     if (auto r = m_sward->init(m_hillGrass, m_dunes, m_yard); !r) return r;
     // The textures start to follow the map, so that the first stroke does not have to wait for them.
@@ -175,6 +215,7 @@ void Stage::refresh(std::shared_ptr<const Survey> survey, std::shared_ptr<const 
     m_woods->refresh(survey, flora, area);
     m_stands->refresh(survey, flora, area);
     m_sward->refresh(survey, *flora, area);
+    seatLighthouse(*survey);
 }
 
 bool Stage::settled() const {
@@ -210,7 +251,7 @@ void Stage::light(const Eye& eye) {
     const auto sun = departure::sunAt(hour * 60.f);
     m_elevation = sun.elevation;
     m_azimuth = sun.azimuth;
-    m_night = sun.night;
+    if (std::exchange(m_night, sun.night) != sun.night && !m_lighthouse.empty()) m_scene->setInstanceColor(m_lighthouse.back(), glm::vec4(1), glm::vec4(0, 1, 0, m_night));
     auto controls = departure::cruisingSea(waves);
     const departure::SeaLight air{.elevation = m_elevation, .azimuth = m_azimuth, .night = m_night, .minute = int(hour * 60.f),
                                   .look = controls.look, .clearLook = controls.look, .isles = true, .bay = true,
@@ -239,6 +280,8 @@ void Stage::light(const Eye& eye) {
 
 void Stage::update(const Eye& eye, float dt) {
     m_time += dt;
+    // Loaded models take the place of their placeholders here and nowhere else.
+    m_assets->update();
     m_weather.setWetnessFocus({eye.at.x, eye.at.z});
     m_weather.update(dt);
     m_scene->setWeather(m_weather);

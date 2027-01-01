@@ -1,4 +1,4 @@
-# The ground and sea brushes on the headland in the north of the draft map.
+# The ground and sea brushes on the headland in the north of the bay.
 wait 1
 eye 0 330 -3650 0 -30
 until settled == 1 60

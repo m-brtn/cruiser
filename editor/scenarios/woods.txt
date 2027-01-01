@@ -1,0 +1,123 @@
+# The mixes of the forest brush. Compare each picture with the wild plants around it: closed woods with bushes under the crowns and
+# a ragged rim, a green front behind a beach and nothing on the sand, stones in loose groups.
+wait 1
+set overview 0
+eye -2330 230 -3010 0 -40
+until settled == 1 60
+wait 1
+capture w0.png
+tool forest
+set mix 0
+brush 60 1 0.4
+mark count:-2200,-3300
+mark low:-2200,-3300
+mouse @at:-2200,-3300
+wait 0.1
+press
+wait 3
+release
+wait 0.2
+expect d_count:-2200,-3300 > 400
+expect d_count:-2200,-3300 < 1400
+expect d_low:-2200,-3300 > 150
+expect trees:-2200,-3300 > 0.3
+set mix 1
+mouse @at:-2360,-3300
+wait 0.1
+press
+wait 3
+release
+wait 0.2
+
+# Boulders, outcrops and agaves are no carpet.
+brush 28 1 0.4
+set mix 11
+mark stones:-2400,-3210
+mouse @at:-2400,-3210
+wait 0.1
+press
+wait 2
+release
+wait 0.2
+expect d_stones:-2400,-3210 > 8
+expect d_stones:-2400,-3210 < 120
+set mix 12
+mark stones:-2290,-3200
+mouse @at:-2290,-3200
+wait 0.1
+press
+wait 2
+release
+wait 0.2
+expect d_stones:-2290,-3200 > 0
+expect d_stones:-2290,-3200 < 20
+set mix 10
+mark count:-2180,-3170
+mouse @at:-2180,-3170
+wait 0.1
+press
+wait 2
+release
+wait 0.2
+expect d_count:-2180,-3170 < 45
+
+# Mangroves do not grow here. They leave no dark floor, and a note says why.
+set mix 7
+brush 40 1 0.4
+mark plants
+mark trees:-2250,-3160
+mouse @at:-2250,-3160
+wait 0.1
+press
+wait 1
+release
+wait 0.3
+expect d_plants == 0
+expect d_trees:-2250,-3160 == 0
+capture w1-mangroves.png
+mouse 800 20
+set ui 0
+until settled == 1 60
+wait 1
+capture w2-air.png
+eye -2230 60 -3190 10 -30
+until settled == 1 60
+wait 1
+capture w3-near.png
+eye -2200 5.5 -3215 0 -1
+until settled == 1 60
+wait 1
+capture w4-edge.png
+eye -2200 5 -3290 40 0
+until settled == 1 60
+wait 1
+capture w5-inside.png
+eye -2345 22 -3150 -20 -14
+until settled == 1 60
+wait 1
+capture w6-stones.png
+
+# Over a beach: the sand stays free.
+set ui 1
+eye -1600 170 -4760 0 -32
+until settled == 1 60
+expect sand:-1725,-4975 > 0.8
+mark trees:-1725,-4975
+set mix 0
+brush 60 1 0.4
+mouse @at:-1740,-4990
+wait 0.1
+press
+wait 3
+release
+wait 0.2
+expect d_trees:-1725,-4975 < 0.05
+mouse 800 20
+set ui 0
+eye -1650 25 -4940 -60 -14
+until settled == 1 60
+wait 1
+capture w7-beach.png
+
+expect dab_worst_ms < 200
+quit

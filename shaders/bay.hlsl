@@ -330,7 +330,7 @@ QuenchSurface bay(QuenchSurfaceInput i) {
             const float drift = 0.62 * valueNoise(xz / 13.0 + 21.0) + 0.38 * valueNoise(xz / 4.7 + 5.0);
             const float clear = 1.0 - smoothstep(0.30, 0.72, woods + 0.3 * (small - 0.5));
             const float meadow = smoothstep(0.95, 2.0, h + 0.9 * (mid - 0.5)) * smoothstep(0.36, 0.56, drift + 0.14 * h - 0.1) *
-                                 (1.0 - smoothstep(5.2, 5.8, h)) * (1.0 - smoothstep(0.11, 0.15, steep)) * (0.35 + 0.65 * clear) * (1.0 - made);
+                                 (1.0 - smoothstep(0.11, 0.15, steep)) * (0.35 + 0.65 * clear) * (1.0 - made);
             // Tussocks with sand between them. Seen along the ground they close.
             const float leafs = patterns(turned(xz, 0.8, 0.6), turned(gx, 0.8, 0.6), turned(gy, 0.8, 0.6), 7.0).w;
             const float tufts = lerp(0.5, smoothstep(0.42, 0.56, leafs + 0.5 * (small - 0.5)), shows(0.5, w));

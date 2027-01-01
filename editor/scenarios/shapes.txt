@@ -1,4 +1,4 @@
-# The shapes that the ground and sea brushes make, from the air and from a boat, on the draft map. Compare them with the hills
+# The shapes that the ground and sea brushes make, from the air and from a boat. Compare them with the hills
 # around them: slopes, green hollows, dry spurs, rock, beaches and woods have to look alike.
 wait 1
 set ui 0

@@ -59,19 +59,22 @@ private:
     demo::bay::View viewOf(const Eye& eye) const;
     void light(const Eye& eye);
     void quality();
+    quench::Result<void> raiseLighthouse();
+    void seatLighthouse(const Survey& survey);
     quench::Result<void> loadDunes();
 
     quench::app::App& m_app;
     std::optional<quench::render::Renderer> m_renderer;
     std::optional<quench::render::Scene> m_scene;
     std::optional<quench::render::SceneAssets> m_assets;
-    quench::render::SurfaceId m_ground{}, m_woodsSurface{}, m_woodShade{}, m_dunePlants{}, m_canopy{}, m_hillGrass{}, m_yardSurface{}, m_yardRig{}, m_portSurface{};
+    quench::render::SurfaceId m_ground{}, m_woodsSurface{}, m_woodShade{}, m_dunePlants{}, m_canopy{}, m_hillGrass{}, m_yardSurface{}, m_yardRig{}, m_portSurface{}, m_tower{};
     std::vector<quench::assets::AssetRef<quench::render::TextureAsset>> m_maps;
     quench::render::TextureId m_patterns{}, m_pictures{}, m_relief{};
     std::array<demo::bay::Sward::Levels, 2> m_dunes;
     demo::bay::Yard m_yard;
     demo::bay::Docks m_docks;
     demo::bay::Summits m_summits;
+    std::vector<quench::render::InstanceId> m_lighthouse;
     std::optional<demo::bay::GreatBay> m_bay;
     std::optional<demo::bay::Stands> m_stands;
     std::optional<demo::bay::Woods> m_woods;

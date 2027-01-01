@@ -226,7 +226,7 @@ void Sward::seed(Patch& patch, glm::ivec2 square, const Layer& layer, bool dune)
         patch.tint = glm::vec3(1);
     } else if (dune) {
         // Drifts on the dry sand behind the beach, thin toward the sea. Wet sand, tips and the open strand stay bare.
-        if (h > 5.5f || steep > .13f || plant.w < .18f) return;
+        if (steep > .13f || plant.w < .18f) return;
         const float drift = .62f * noise(at / 13.f + 21.f) + .38f * noise(at / 4.7f + 5.f);
         const float cover = glm::smoothstep(.95f, 2.0f, h + .9f * (mid - .5f)) * glm::smoothstep(.36f, .56f, drift + .14f * h - .1f);
         // Runners and seedlings hold on around the foot of a coconut palm.
