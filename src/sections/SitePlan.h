@@ -91,6 +91,7 @@ struct SitePlan {
         glm::vec3 size;
         float pitch, detail, reach;
         std::string zone;
+        int call = -1; // of the ships, below. None: it always stands there
         glm::vec3 tint{1};
         // The yard's harbour uses a gangway and floats of the yard, which the game has already.
         bool borrowed() const { return model.starts_with("yard-") && !model.starts_with("yard-harbour-"); }
@@ -98,6 +99,7 @@ struct SitePlan {
     struct Body {
         glm::vec3 at, size;
         float angle, pitch;
+        int call = -1;
     };
     struct Quay {
         glm::vec2 at, half;
@@ -111,6 +113,7 @@ struct SitePlan {
         glm::vec3 beam; // none for a lamp that shines all round
         bool shadow;
         float inner, outer;
+        int call = -1;
     };
     // A lens that flashes. Its model shows it dark between the flashes, and a lamp row at the same place follows it.
     struct Flash {
@@ -136,6 +139,21 @@ struct SitePlan {
         float bearing; // in the world, degrees
         float length, depth;
     };
+    // Where a large ship of some kind can lie, from Saltwind's port_more_traffic.py. No ship belongs to a place: what stands on
+    // the quay for her is a call, the rows between "call <name>" and "call -", and comes and goes with her.
+    struct ShipBerth {
+        enum class Side { Port, Starboard, Both, Bow };
+        std::string name, kind;
+        glm::vec2 at;     // of the faces that she rubs on, abreast of her middle. Between fenders her middle, for a bow on land her stem
+        float bow;        // angle of the bow
+        Side side;        // what of her lies there
+        float aft, ahead; // how far the faces reach from there
+        std::optional<float> deck; // of what she lies at. None: another ship
+        float depth;
+        float fast = 0, sails = 0; // minutes from her last line to her call, and from the end of that to her departure
+        glm::vec2 lie(float length, float beam) const; // the place of her middle
+        glm::vec2 course() const; // of the bow, in the plan
+    };
 
     Frame frame;
     std::vector<Ground> grounds;
@@ -149,6 +167,7 @@ struct SitePlan {
     std::vector<Plant> plants;
     std::vector<Wall> walls;
     std::vector<Berth> berths;
+    std::vector<ShipBerth> shipBerths; // a call is the index of one of them
     std::map<std::string, float, std::less<>> relief; // glTF's normalTexture.scale by the name of the material
 
     // The message names the row that is wrong.

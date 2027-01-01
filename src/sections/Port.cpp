@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <limits>
 
@@ -24,6 +25,15 @@ constexpr float kFarReach = 19500.f, kFarDetail = 30.f;
 // Cool and warm white, marina blue, sodium, signal red and green, as in Saltwind's port_plan.py.
 constexpr std::array<glm::vec3, 6> kTones{
     {{.69f, .86f, 1.f}, {1.f, .62f, .32f}, {.051f, .445f, 1.f}, {1.f, .47f, .13f}, {1.f, .06f, .02f}, {.02f, 1.f, .30f}}};
+// Tonnes that a fitting for lines holds: the number at the end of its name, as in port-bollard-100. 0 for everything else.
+float strength(std::string_view name) {
+    const auto has = [&](std::string_view word) { return name.find(word) != name.npos; };
+    if (!has("bollard") && !has("cleat") && !has("hook")) return 0;
+    int tonnes = 0;
+    const auto last = name.substr(name.rfind('-') + 1);
+    if (std::from_chars(last.data(), last.data() + last.size(), tonnes).ec == std::errc{}) return float(tonnes);
+    return has("hook") ? 100.f : has("cleat") ? 3.f : 25.f;
+}
 } // namespace
 
 Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface) {
@@ -53,11 +63,18 @@ Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface) {
         part.flag = p.model.ends_with("-flag");
         if (part.optics) part.reach = std::max(part.reach, 120000.f); // each glare fades at the horizon by itself
         if (part.flag) part.phase = .341f * part.at.z;
-        if (p.model.find("bollard") != std::string::npos || p.model.find("cleat") != std::string::npos)
-            m_posts.push_back({part.at + glm::vec3(0, .55f * p.size.y, 0), part.at.y});
+        part.call = p.call;
+        if (const float holds = strength(p.model); holds > 0 && p.call < 0)
+            m_posts.push_back({part.at + glm::vec3(0, .55f * p.size.y, 0), part.at.y, holds});
     }
+    m_shipBerths = plan.shipBerths;
+    m_site.calls.assign(m_shipBerths.size(), 0);
     for (const auto& b : plan.bodies) {
-        const auto& block = m_site.solid(b.at, b.size, b.angle, b.pitch);
+        const auto block = m_site.solid(b.at, b.size, b.angle, b.pitch);
+        if (b.call >= 0) {
+            m_site.goods.push_back({b.call, block});
+            m_site.blocks.pop_back();
+        }
         m_top = std::max(m_top, block.at.y + glm::length(glm::vec2(block.half.x, block.half.y)));
         m_area.add({block.at.x, block.at.z}, glm::length(glm::vec2(block.half.x, block.half.z)));
     }
@@ -94,6 +111,7 @@ Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface) {
                                          .highlightRadiance = 8.f * colour},
                                 .cutoff = l.cutoff,
                                 .fill = std::sqrt(std::sqrt(l.power))});
+        m_site.lamps.back().call = l.call;
     }
     for (const auto& f : plan.flashes)
         if (auto r = m_site.mark(scene, f, kTones[std::size_t(f.tone)], surface); !r) log::error("demo", "{}: {}", SitePlan::path(plan.folder), r.error());

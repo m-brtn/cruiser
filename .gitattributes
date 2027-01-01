@@ -12,3 +12,5 @@ assets_src/yard/*.png filter=lfs diff=lfs merge=lfs -text
 assets_src/yard/*.jpg filter=lfs diff=lfs merge=lfs -text
 assets_src/port/*.png filter=lfs diff=lfs merge=lfs -text
 assets_src/port/*.jpg filter=lfs diff=lfs merge=lfs -text
+assets_src/ships/*.png filter=lfs diff=lfs merge=lfs -text
+assets_src/ships/*.jpg filter=lfs diff=lfs merge=lfs -text

@@ -37,7 +37,7 @@ public:
     int count() const { return int(m_bodies.size()); }
 
     // Whether an aircraft in this pose touches anything. Heights are over the water at rest.
-    bool strikes(const glm::mat4& aircraft, const class Yard& yard, const class Docks& docks) const;
+    bool strikes(const glm::mat4& aircraft, const class Yard& yard, const class Docks& docks, const class Ships& ships) const;
 
 private:
     std::shared_ptr<const Survey> m_survey;

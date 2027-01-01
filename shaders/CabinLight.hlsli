@@ -3,6 +3,7 @@
 // atmospheric colour or exposure is baked into the two data textures.
 #ifndef CRUISER_CABIN_LIGHT
 #define CRUISER_CABIN_LIGHT
+#include "CubeLobe.hlsli"
 static const float2 fieldTexel = 1.0 / float2(512.,1040.);
 
 float3 cabinFraction(float3 p, float sport) {
@@ -18,10 +19,6 @@ struct Transfer {
     float3 diffusePos;
     float3 diffuseNeg;
 };
-
-float cubeLobe(float3 d, float3 pos, float3 neg) {
-    return dot(d*d, lerp(neg,pos,step(0.,d)));
-}
 
 float4 fieldLayer(float2 a, float2 b, float t) {
     const float4 low = quenchTexture3.SampleLevel(quenchSampler3,a*fieldTexel,0.);

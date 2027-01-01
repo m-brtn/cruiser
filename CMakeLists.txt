@@ -55,6 +55,9 @@ set(harbour_models)
 include("${CRUISER_PORT}/port/models.cmake" OPTIONAL)
 include("${CRUISER_PORT}/harbour/models.cmake" OPTIONAL)
 set(place_models ${port_models} ${harbour_models})
+# The large ships, ShipPlan.h. Another folder that holds ships/ tries out an export of tools/assets/import_ships.py.
+set(CRUISER_SHIPS "${CMAKE_CURRENT_SOURCE_DIR}/assets_src" CACHE PATH "Folder with ships/ships.txt and its models")
+include("${CRUISER_SHIPS}/ships/models.cmake")
 set(finish_colors
              strand/great-bay-plants.png
              materials/rock_face_03_diff_4k.jpg
@@ -116,7 +119,7 @@ set(finish_data materials/marine/helm_express_transfer.png materials/marine/helm
                   materials/wood_mr.jpg materials/wood_normal.jpg
                   materials/foliage_normal.jpg
                   strand/great-bay-ground.png strand/great-bay-relief.png)
-set(finish_files yard/yard.txt yard/CREDITS.md vessels/CREDITS.md vessels/traffic-lights.txt
+set(finish_files yard/yard.txt yard/CREDITS.md vessels/CREDITS.md
           strand/placement.txt strand/tern-spit.txt strand/CREDITS.md
           strand/lagoon-garden.txt strand/tern-garden.txt strand/trial-ledge.txt strand/great-bay.survey
           strand/great-bay.plants
@@ -125,7 +128,7 @@ set(finish_files yard/yard.txt yard/CREDITS.md vessels/CREDITS.md vessels/traffi
 set(profile "${CMAKE_CURRENT_SOURCE_DIR}/assets_src/materials/marine/bindings.txt")
 set(cook_options)
 if(CRUISER_ISLES)
-    set(isles_vessels "^vessels/(jet-190|angler|sport-cruiser|bowrider|squall-33|saltwind-400|ro-ro-channel|bay-sunreach)-")
+    set(isles_vessels "^vessels/(jet-190|angler|sport-cruiser|bowrider|squall-33|saltwind-400)-")
     list(FILTER cruiser_vessels INCLUDE REGEX "${isles_vessels}")
     # The yacht finishes stay: the Sport Cruiser and the helms share them.
     set(unused "materials/(plaster|limestone|wood|foliage)|marine/(sloop|tiki|mistral|cedar|helm_yacht|marine_joinery|marine_locker|marine_rivaro_sail|marine_pilot_)|great-bay-(plants|relief)")
@@ -164,6 +167,7 @@ if(place_files)
     set(port_plan cruiser_port_plan)
     quench_cook_assets(cruiser_port_plan SOURCE_DIR "${CRUISER_PORT}" FILES ${place_files})
 endif()
+quench_cook_assets(cruiser_ship_plan SOURCE_DIR "${CRUISER_SHIPS}" FILES ships/ships.txt ships/CREDITS.md)
 set(bay_pictures)
 if(CRUISER_ISLES)
     # Sheets of forty small pictures of plants. At the size of the other textures a tree would have 64 pixels.
@@ -219,6 +223,10 @@ if(place_models)
     list(APPEND cruiser_models ${place_models})
     set(port_target cruiser_port)
 endif()
+quench_cook_assets(cruiser_ships SOURCE_DIR "${CRUISER_SHIPS}" OUTPUT_DIR "${raw_dir}" MODELS ${ship_models}
+    MODEL_OPTIONS --lods 1 ${cook_options})
+list(APPEND cruiser_models ${ship_models})
+list(APPEND port_target cruiser_ships)
 if(NOT CRUISER_ISLES)
     set(house_source saltmarsh/Saltmarsh.glb)
     quench_cook_assets(cruiser_house SOURCE_DIR assets_src OUTPUT_DIR "${raw_dir}" MODELS ${house_source})
@@ -303,10 +311,10 @@ quench_add_game(cruiser
     ICON icon/icon.png
     ASSETS assets
     ORIENTATIONS all
-    COOKED_ASSETS cruiser_shared cruiser_perches cruiser_wildlife cruiser_finishes ${port_plan} ${bay_pictures} cruiser_sounds cruiser_licences ${menu_assets}
+    COOKED_ASSETS cruiser_shared cruiser_perches cruiser_wildlife cruiser_finishes ${port_plan} cruiser_ship_plan ${bay_pictures} cruiser_sounds cruiser_licences ${menu_assets}
     SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp src/MainMenu.cpp src/BoatShow.cpp src/MenuChart.cpp src/MenuButtons.cpp src/MenuGlass.cpp src/Slices.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
-            src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/SaltwindYard.cpp src/sections/Site.cpp src/sections/Port.cpp src/sections/SitePlan.cpp src/sections/SiteGround.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp
+            src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/SaltwindYard.cpp src/sections/Site.cpp src/sections/Port.cpp src/sections/SitePlan.cpp src/sections/SiteGround.cpp src/sections/Ships.cpp src/sections/ShipPlan.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp
             src/sections/WaterSection.cpp src/sections/PauseMenu.cpp src/sections/HelmConsole.cpp
             src/sections/BayGulls.cpp src/sections/BayHabitat.cpp src/sections/GullFlock.cpp src/sections/GullCoast.cpp
             src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
@@ -507,6 +515,8 @@ quench_add_shaders(cruiser NAME demo_yard SOURCE shaders/yard.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment
             surface_local_shadows_fs:fragment surface_shadow_vs:vertex)
 quench_add_shaders(cruiser NAME demo_port SOURCE shaders/port.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_shaders(cruiser NAME demo_ships SOURCE shaders/ships.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_baygrass SOURCE shaders/baygrass.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment

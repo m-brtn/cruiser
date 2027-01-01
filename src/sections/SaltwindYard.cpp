@@ -429,29 +429,6 @@ Result<void> Yard::load(Scene& scene) {
     }
     if (bitts.rope.empty() || bitts.eye.empty() || piers.empty() || guide.radius <= 0)
         return Error{"Missing Saltwind rigging"};
-    // Approximate the parked hulls and deckhouses at mean water, as for the boats alongside.
-    // Keep the ferry's narrowing bow clear of the full-width contact box.
-    const auto solid = [&](const Ship& ship, float beam, float fore, float aft, float bottom, float top) {
-        const auto centre = ship.at + .5f * (fore + aft) * glm::vec2(std::sin(ship.yaw), std::cos(ship.yaw));
-        blocks.push_back({{centre.x, .5f * (top + bottom), centre.y},
-                          {beam, .5f * (top - bottom), .5f * (aft - fore)}, 0, ship.yaw});
-    };
-    const auto& [ferry, cat] = roadstead;
-    solid(ferry, 8.f, -23, 33, -ferry.draft, 7.4f);
-    solid(ferry, 6.4f, -29, -23, -ferry.draft, 7.4f);
-    solid(ferry, 4.f, -33, -29, -ferry.draft, 7.4f);
-    solid(ferry, 7.8f, -21, 18, 7.4f, 13);
-    solid(cat, 3.75f, -11.9f, 11.9f, -cat.draft, 2);
-    solid(cat, 3.6f, -6.5f, 7, 2, 4);
-    const auto sides = [&](const Ship& ship, float beam, float fore, float aft, float top) {
-        const glm::vec2 along(std::sin(ship.yaw), std::cos(ship.yaw)), across(along.y, -along.x);
-        for (const float side : {-1.f, 1.f}) {
-            const auto at = ship.at + .5f * (fore + aft) * along + side * beam * across;
-            m_site.walls.push_back({{at.x, 0, at.y}, side * across, .5f * (aft - fore), 0, top});
-        }
-    };
-    sides(ferry, 7.9f, -23, 33, 13);
-    sides(cat, 3.7f, -11.9f, 11.9f, 3);
     for (const auto& shop : shops)
         m_site.walls.push_back({shop.door, {1, 0}, .5f * shop.width, shop.base, shop.door.y + .5f * shop.rise});
     occupied.resize(piers.size() * 2 * bitts.count);
@@ -653,9 +630,6 @@ float Yard::sounding(glm::vec2 p, float bed, float level) const {
 
 bool Yard::hits(glm::vec3 point) const {
     const glm::vec2 at(point.x, point.z);
-    if (point.y > 28.f || (glm::distance(at, quay) > 158.f && std::ranges::none_of(roadstead, [&](const Ship& ship) {
-            return glm::distance(at, ship.at) <= glm::length(ship.half);
-        }))) return false;
-    return m_site.struck(point);
+    return point.y <= 28.f && glm::distance(at, quay) <= 158.f && m_site.struck(point);
 }
 } // namespace demo::bay

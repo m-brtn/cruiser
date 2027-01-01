@@ -70,63 +70,11 @@ float4 seaBelowHull(QuenchSurfaceInput i, float3 R, float roughness, float3 sunl
     return float4(lerp(sea,sky+sun*(shine*8.),fresnel), coverage);
 }
 
-#if defined(CRUISER_BOATS)
-// tools/assets/traffic_irradiance.py stores the diffuse return into each
-// hemisphere in the ship's frame. Two banks keep the ferry's rooms separate.
-static float3 saloonAmbient = 0.;
-static float4 saloonMirror = 0.;
-float4 saloonLight(QuenchSurfaceInput i, inout QuenchSurface cabin) {
-    if (!(uint(i.custom.w+.5) & LAMP_CABIN) || !quenchHasTexture(3)) return 0.;
-    const bool ferry = quenchMaterial.params[1].y > .5;
-    const bool port = i.local.x < 0.;
-    const float3 low = ferry ? float3(port ? -7.93 : 4.342, 9.90, -21.76) : float3(-3.59, 2.15, -6.42);
-    const float3 high = ferry ? float3(port ? -4.342 : 7.93, 12.138, 17.90) : float3(3.59, 4.43, 6.61);
-    const float3 p = i.local + .075*i.localNormal;
-    if (any(p < low) || any(p > high)) return 0.;
-
-    // Bilinear XZ within each slice, linear between the adjacent heights.
-    const float3 size = float3(ferry ? 16. : 32.,16.,128.);
-    const float3 q = clamp((p-low)/(high-low)*size-.5,0.,size-1.);
-    const float slice = min(floor(q.y),14.);
-    const float2 a = float2(q.x+.5+32.*slice+(ferry && !port ? 16. : 0.),q.z+.5)/float2(512.,256.);
-    const float2 b = a + float2(32./512.,0.);
-    const float2 neg = float2(0.,.5);
-    float3 pos = lerp(quenchTexture3.SampleLevel(quenchSampler3,a,0.).rgb,
-                      quenchTexture3.SampleLevel(quenchSampler3,b,0.).rgb,q.y-slice);
-    float3 back = lerp(quenchTexture3.SampleLevel(quenchSampler3,a+neg,0.).rgb,
-                       quenchTexture3.SampleLevel(quenchSampler3,b+neg,0.).rgb,q.y-slice);
-    pos = 2.*pos*pos;
-    back = 2.*back*back;
-    // The field stores energy, leaving the colour of the lamps and the
-    // receiving material to the same lighting pass as the direct light.
-    // Estimated exposure of the indirect field against the moonlit bay.
-    // As the ceiling spots fade out, use the same occluded field to
-    // approximate their contribution inside the room. Keep the panes clear.
-    const float distant = smoothstep(117.,180.,distance(quenchFrame.cameraPos.xyz,i.world));
-    const float3 lamp = lerp(5.2,12.,distant)*float3(1.,.55,.22);
-    saloonAmbient = lamp*cubeLobe(mul(i.axes,cabin.normal),pos,back);
-    // At close range Full replaces the ambient term with screen probes. Add
-    // only the missing diffuse radiance from the field, weighted by the
-    // receiving finish. The probe result already includes part of this light.
-    if ((uint(quenchFrame.options.w) & 512u) != 0u) {
-        const QuenchGathered seen = quenchGathered(quenchRayIndirect,i.pixel);
-        const float3 missing = max(saloonAmbient-seen.front,0.) * seen.found * quenchGatherNear(i.world);
-        cabin.emissive += missing*cabin.albedo*(1.-cabin.metallic)*cabin.occlusion;
-    }
-    const float3 R = reflect(-i.view,cabin.normal);
-    return float4(lamp*cubeLobe(mul(i.axes,R),pos,back),1.);
-}
-#endif
-
 // Apply only to upward facing boards at cabin height. Deck materials can
 // also be present on sister ships, swim steps and exterior furniture.
 float4 deckEnvironment(QuenchSurfaceInput i, QuenchSurface s, float3 R, float roughness,
                        float3 sunlight, inout float3 ambient) {
 #if defined(CRUISER_BOATS)
-    [branch] if (quenchMaterial.params[1].x == -14.) {
-        ambient += saloonAmbient;
-        return saloonMirror;
-    }
     [branch] if (onStands(i.world))
         return workshopLight(roomPoint(i.world,assembly),assembly,s.normal,R,roughness,sunlight,ambient);
 #endif
@@ -1687,22 +1635,6 @@ void harbourPane(inout QuenchSurface s, QuenchSurfaceInput i, float2 state) {
 QuenchSurface sand(QuenchSurfaceInput i) {
 #if !defined(CRUISER_COAST)
 #if defined(CRUISER_BOATS)
-    if (quenchMaterial.params[1].x == -14.) {
-        QuenchSurface cabin = quenchStandardSurface(i);
-#if !QUENCH_SURFACE_HIT
-        // Daybreak shares her dark exterior enamel with the ceiling. Tint
-        // the inboard underside as a light, satin lining, in daylight too.
-        if (quenchMaterial.params[1].z > 0. && abs(i.local.y-4.43) < .02 && i.localNormal.y < -.9 &&
-            abs(i.local.x) < 3.59 && i.local.z > -6.42 && i.local.z < 6.61) {
-            cabin.albedo = .73;
-            cabin.roughness = .58;
-            cabin.coat = 0.;
-            cabin.metallic = 0.;
-        }
-        saloonMirror = saloonLight(i,cabin);
-#endif
-        return cabin;
-    }
 #if !QUENCH_SURFACE_HIT
     // Codes below -1 are finishes of boats, and params[2].x is half the length of the boat.
     [branch] if (quenchMaterial.coat.w > 0.5 && quenchMaterial.params[1].x < -1.5)

@@ -66,6 +66,18 @@ public:
     int lines = 0;
     std::size_t berths() const { return m_berths.size(); }
 
+    // ---- the large ships
+    struct Post {
+        glm::vec3 top;  // where a line lies round a cleat or bollard, over the water at rest
+        float deck;     // that it stands on
+        float holds;    // tonnes, by the name of the model. An estimate where that has no number
+    };
+    std::span<const Post> posts() const { return m_posts; }
+    std::span<const SitePlan::ShipBerth> shipBerths() const { return m_shipBerths; }
+    const Frame& frame() const { return m_site.frame; }
+    // What stands on land for the ship at one of them.
+    void call(std::size_t berth, bool on) { m_site.calls[berth] = on; }
+
 private:
     struct Face {
         glm::vec2 middle, along, out; // of the rubbing face, out: to the water
@@ -74,11 +86,8 @@ private:
     Site m_site, m_cordage;
     std::map<std::string, float, std::less<>> m_relief;
     std::vector<Face> m_berths;
-    struct Post {
-        glm::vec3 top; // of a cleat or bollard, over the water at rest
-        float deck;    // that it stands on
-    };
     std::vector<Post> m_posts;
+    std::vector<SitePlan::ShipBerth> m_shipBerths;
     std::vector<glm::mat4> m_warps;
     Area m_area;
     float m_top = 0;
