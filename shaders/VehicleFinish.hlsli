@@ -55,7 +55,7 @@ float2 vehicleChips(VehiclePlace p, float wear) {
     if (near <= 0.) return 0.;
     const float patch_ = valueNoise(p.at.zy * 3.7 + 2.9 * p.at.x + 11. * p.own);
     const float grain = .6 * valueNoise(p.at.zy * 61. + p.at.x * 47.) + .4 * valueNoise(p.at.xy * 173. + p.at.z * 131.);
-    const float edge = smoothstep(25., 110., vehicleBend(p)) * smoothstep(.35, .75, patch_);
+    const float edge = smoothstep(25., 110., vehicleBend(p)) * smoothstep(.35, .75, patch_) * (1. - .8 * smoothstep(.7, 1.15, p.at.y)); // nothing knocks against a door up there
     const float ahead = smoothstep(.5, .9, p.normal.z) * (1. - smoothstep(.5, 1.7, p.at.y)) * .55;
     const float scuffs = smoothstep(.66, .9, patch_) * (1. - smoothstep(.35, 1.1, p.at.y)) * .5;
     const float gone = wear * saturate(edge + scuffs + ahead * .6);
@@ -171,7 +171,7 @@ QuenchSurface vehicleFinish(QuenchSurfaceInput i, float kind) {
         }
     }
     if (kind == 26.) s.roughness = clamp(s.roughness, .55, 1.);
-    s.albedo = lerp(s.albedo, vehicleSoil, (kind == 26. ? .8 : kind == 27. ? .6 : .5) * dust);
+    s.albedo = lerp(s.albedo, vehicleSoil, (kind == 26. ? .45 : kind == 27. ? .6 : .5) * dust);
     s.roughness = lerp(s.roughness, .9, .8 * dust);
     s.metallic *= 1. - .8 * dust;
     return s;

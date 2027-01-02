@@ -920,6 +920,9 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - The ground is shaped only in memory (`SiteGround`). Run `port_site` after a change of the plan or the map. It names the place of each fault.
 - Check a finish at the port at 1 m, 30 m and 300 m. Stains, patches and tyre marks may not repeat, and shells at the waterline must not
   look like white leaves or eggs.
+- A vehicle is a body in the colour of its lot with parts that only some have: covers, a plain bumper, a rack, a load. Every second one the same looks like a toy.
+  A part that covers another one is cut from the same triangles, or the lower one comes through in black shards. Look at each pair at all four levels.
+- The names of the finishes in Saltwind and the table in `Port.cpp` belong together. After an import look for names that the table does not know.
 
 ## Large ships
 
