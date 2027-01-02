@@ -73,10 +73,11 @@ public:
         int joint = -1, number = 0, lod = -1, loading = -1;
         std::uint8_t when = 7;
         bool flag = false, beyondHull = false; // a member that stays over a far hull
-        bool display = false;
+        enum class Instrument { None, Display, Meters, Lever };
+        Instrument instrument = Instrument::None;
         glm::vec3 readings{0};
         glm::vec4 data(std::uint32_t lights) const {
-            return glm::vec4(display ? readings : glm::vec3(0, number, 0), float(lights));
+            return glm::vec4(instrument == Instrument::None ? glm::vec3(0, number, 0) : readings, float(lights));
         }
         float bearing = 0; // of a flag in the wind
     };

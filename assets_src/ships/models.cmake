@@ -233,6 +233,10 @@ set(ship_models
     ships/ship-liner-baltic-4-lod1.glb
     ships/ship-liner-baltic-4-lod2.glb
     ships/ship-liner-baltic-4-lod3.glb
+    ships/ship-liner-thrust-meters-lod0.glb
+    ships/ship-liner-thrust-meters-lod1.glb
+    ships/ship-liner-thrust-meters-lod2.glb
+    ships/ship-liner-thrust-meters-lod3.glb
     ships/ship-hesperine-hull-at-sea-lod0.glb
     ships/ship-hesperine-hull-at-sea-lod1.glb
     ships/ship-hesperine-hull-at-sea-lod2.glb
@@ -421,14 +425,38 @@ set(ship_models
     ships/ship-liner-telegraph-port-lod1.glb
     ships/ship-liner-telegraph-port-lod2.glb
     ships/ship-liner-telegraph-port-lod3.glb
+    ships/ship-liner-bow-port-lod0.glb
+    ships/ship-liner-bow-port-lod1.glb
+    ships/ship-liner-bow-port-lod2.glb
+    ships/ship-liner-bow-port-lod3.glb
+    ships/ship-liner-stern-port-lod0.glb
+    ships/ship-liner-stern-port-lod1.glb
+    ships/ship-liner-stern-port-lod2.glb
+    ships/ship-liner-stern-port-lod3.glb
     ships/ship-liner-telegraph-main-lod0.glb
     ships/ship-liner-telegraph-main-lod1.glb
     ships/ship-liner-telegraph-main-lod2.glb
     ships/ship-liner-telegraph-main-lod3.glb
+    ships/ship-liner-bow-main-lod0.glb
+    ships/ship-liner-bow-main-lod1.glb
+    ships/ship-liner-bow-main-lod2.glb
+    ships/ship-liner-bow-main-lod3.glb
+    ships/ship-liner-stern-main-lod0.glb
+    ships/ship-liner-stern-main-lod1.glb
+    ships/ship-liner-stern-main-lod2.glb
+    ships/ship-liner-stern-main-lod3.glb
     ships/ship-liner-telegraph-starboard-lod0.glb
     ships/ship-liner-telegraph-starboard-lod1.glb
     ships/ship-liner-telegraph-starboard-lod2.glb
     ships/ship-liner-telegraph-starboard-lod3.glb
+    ships/ship-liner-bow-starboard-lod0.glb
+    ships/ship-liner-bow-starboard-lod1.glb
+    ships/ship-liner-bow-starboard-lod2.glb
+    ships/ship-liner-bow-starboard-lod3.glb
+    ships/ship-liner-stern-starboard-lod0.glb
+    ships/ship-liner-stern-starboard-lod1.glb
+    ships/ship-liner-stern-starboard-lod2.glb
+    ships/ship-liner-stern-starboard-lod3.glb
     ships/ship-hesperine-hull-bridge-lod0.glb
     ships/ship-hesperine-hull-bridge-lod1.glb
     ships/ship-hesperine-hull-bridge-lod2.glb

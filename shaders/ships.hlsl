@@ -4,7 +4,7 @@
 // InstanceDesc::custom: y the number of the place of this model in her, z 1 for the cards of her lamps (then y is the height of the
 // sea), w the circuits that burn (ShipLamps.hlsli). On a bridge with live instruments xyz is ShipDisplay::pack.
 // params[0].x, the kind (Ships::dress): 1 lenses, 2 panes of rooms, 3 a picture of her lights, 4 finishes of a saloon,
-// 5 pool, 6 bridge display, 7 backlit keys, 9 cards. w: the
+// 5 pool, 6 bridge display, 7 backlit keys, 8 pitch indicators, 9 cards. w: the
 // strength of the normal map
 #define QUENCH_SURFACE_ENVIRONMENT shipRoom
 #define QUENCH_SURFACE_LOCAL
@@ -14,10 +14,30 @@
 #if defined(QUENCH_STAGE_VERTEX)
 #include "ShoreLight.hlsli"
 
+// The spindle follows the rigid joint. A bellows vertex carries its coordinates in the hinge plane, in metres.
+// Remove the part of its rigid rotation restrained by the base. Transform the normal by the inverse transpose
+// of that bend so the compressed folds keep their highlights. See port_more_liner_console.bend in Saltwind.
+void shipBellows(inout QuenchVertexIn v, float theta, float yaw) {
+    if (v.uv.y <= 0. || theta == 0.) return;
+    const float u = saturate((v.uv.y - .02025) / .051);
+    const float undo = theta * (1. - u * u * (3. - 2. * u));
+    if (undo == 0.) return;
+    const float3 across = float3(cos(yaw), 0., -sin(yaw)), up = float3(0., 1., 0.);
+    const float c = cos(undo), b = sin(undo);
+    const float2 xy = v.uv;
+    const float2 delta = (c - 1.) * xy + b * float2(-xy.y, xy.x);
+    v.position += across * delta.x + up * delta.y;
+    const float dx = dot(v.normal, across), dy = v.normal.y;
+    const float g = -theta * 6. * u * (1. - u) / .051;
+    const float bent = (dy + g * xy.y * dx) / max(.4, 1. + g * xy.x);
+    v.normal = normalize(v.normal + across * ((c - 1.) * dx - b * bent) + up * (b * dx + c * bent - dy));
+}
+
 // One card for each lamp, all in one mesh. Its corner and its code share the texture coordinates: four times the circuit, with the states
 // in which the lamp hangs here above it, and twice the arc of its sector. The normal is where the lamp looks. What is dark here folds up
 // and costs no pixel.
 void shipCard(inout QuenchVertexIn v, InstanceData instance) {
+    if (instance.custom.z == -.5) shipBellows(v, instance.custom.x, instance.custom.y);
     if (instance.custom.z < .5) return;
     const float2 code = floor(.25 * v.uv + .5), corner = v.uv - 4. * code;
     const float3 centre = v.position - float3(.125 * corner, 0.), way = v.normal;
@@ -282,6 +302,30 @@ QuenchSurface shipDisplay(QuenchSurfaceInput i) {
     return s;
 }
 
+// The indicators share the well and lettering of the exported panel. Light only the selected LEDs.
+// A collective order repeats on three bow bars and one stern bar. Load is estimated from pitch.
+float3 shipThrust(QuenchSurfaceInput i) {
+    const float2 px = i.uv * float2(2048., 1024.);
+    const bool bow = px.x < 1832.;
+    const float demand = bow ? i.custom.x : i.custom.y;
+    const float index = round((px.x - (bow ? 1732. : 1932.)) / 7.);
+    const float col = px.x - (bow ? 1732. : 1932.) - 7. * index;
+    const float row = bow ? clamp(round((px.y - 864.) / 25.), -1., 1.) : 0.;
+    const bool loadBar = px.y > 919.;
+    const float gap = max(abs(col) - 2.35, loadBar ? abs(px.y - 931.) - 6. : abs(px.y - 864. - 25. * row) - 7.);
+    const float fill = loadBar ? saturate(21. * abs(demand) * abs(demand) - index - 10.) :
+                       saturate(10. * abs(demand) - abs(index) + 1.) * (demand * index > 0. ? 1. : 0.);
+    const float3 diode = loadBar ? float3(1., .48, .083) : (index < 0. ? float3(1., .091, .04) : float3(.04, .91, .54));
+#if QUENCH_SURFACE_HIT
+    const float edge = 1.;
+    const float seen = 1.;
+#else
+    const float edge = max(.55, .55 * max(fwidth(px.x), fwidth(px.y)));
+    const float seen = 1. - smoothstep(2.5, 6., edge);
+#endif
+    return abs(index) <= 10. ? diode * (fill * seen * (1. - smoothstep(-edge, edge, gap))) : 0.;
+}
+
 QuenchSurface shipSurface(QuenchSurfaceInput i) {
     const float kind = quenchMaterial.params[0].x;
     [branch] if (kind == 9.) return shipGlare(i);
@@ -329,11 +373,12 @@ QuenchSurface shipSurface(QuenchSurfaceInput i) {
     } else if (kind == 3.) {
         // What shines on her at night, painted into a map: rows of windows, a promenade under its lamps.
         s.emissive *= shipBurns(i.custom.w, uint(quenchMaterial.params[0].y)) ? quenchMaterial.params[0].z : 0.;
-    } else if (kind == 4. || kind == 7.) {
-        if (kind == 7.) {
+    } else if (kind == 4. || kind == 7. || kind == 8.) {
+        if (kind != 4.) {
             s.roughness = quenchMaterial.surface.x;
             s.metallic = quenchMaterial.surface.y;
             s.emissive = quenchMaterial.emissive.rgb * quenchTexture1.Sample(quenchSampler1, i.uv).rgb;
+            if (kind == 8.) s.emissive += shipThrust(i);
         }
 #if !QUENCH_SURFACE_HIT
         // Some of the cats share their dark enamel with the ceiling of the saloon. Show its underside as the light, satin lining it is.

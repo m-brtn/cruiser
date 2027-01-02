@@ -188,7 +188,7 @@ class Model:
 
         def lettered(entry):
             return any(word in entry["name"] for word in ("Livery", "Lettering", "Names", "Print", "Sign", "Marks", "Flag", "flag",
-                                                          "Bridge LCD", "Bridge keys", "Helm order", "Liner / Colours"))
+                                                          "Bridge LCD", "Bridge keys", "Helm order", "Thrust meters", "Liner / Colours"))
 
         # The largest sheet with lettering is map 0 of its model, where TextureSizes.h finds it.
         prints = {entry["pbrMetallicRoughness"]["baseColorTexture"]["index"] for entry in index["materials"]
@@ -200,7 +200,7 @@ class Model:
 
         # Both faces and the emission map of the control legends need the same lower size limit.
         for number in self.finishes(lod):
-            if number != LENS and index["materials"][number]["name"] in ("Liner / Bridge keys", "Liner / Helm order"):
+            if number != LENS and index["materials"][number]["name"] in ("Liner / Bridge keys", "Liner / Helm order", "Liner / Thrust meters"):
                 texture(index["materials"][number]["emissiveTexture"]["index"], True)
 
         def finish(number):
@@ -529,6 +529,7 @@ def from_tables(pack, catalog):
             room = data.get("room")
             # Enclosed rooms carry their own irradiance. Open deck fittings can be instanced.
             separate = ([room] if room else []) + data.get("fields", []) + data.get("furniture", [])
+            separate.extend(data.get("indicators", []))
             for item in separate:
                 for member in item.get("members") or [item["member"]]:
                     both.remove(member)
@@ -844,6 +845,12 @@ class Fleet:
                     if panel := r.get("display"):
                         out.append(f"display {models[0]} {slug(panel['scanner'])} {digits(panel['bearing'])} "
                                    f"{slug(panel['shaft'])} {slug(panel['rudder'])}")
+                        if "meters" in panel:
+                            panels = [p["model"] for p in parts if panel["meters"] in p.get("members", [])]
+                            if len(panels) != 1:
+                                self.fault(f"{id_}: expected one model for {panel['meters']}")
+                            else:
+                                out.append(f"meters {panels[0]} {slug(panel['bow'])} {slug(panel['stern'])}")
             lamps = [self.lamp(l, place, p.get("joint", "-"), id_, p.get("when")) for p in parts if p["model"] in self.models
                      for place in self.places(p) for l in self.models[p["model"]].lamps()]
             lamps += [self.lamp(l, [0, 0, 0, 0, 0], l.get("joint", "-"), id_, l.get("when")) for l in h.get("lamps", [])]

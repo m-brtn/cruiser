@@ -170,9 +170,23 @@ quench::Result<ShipPlan> ShipPlan::parse(std::string_view text) {
             }
             if (j.way == Joint::Way::Control) {
                 auto& c = j.control;
-                if (!(line >> c.limit >> c.clutch >> c.full >> c.rate >> c.reach) || !joint(line, h.joints, c.rudder) ||
-                    !c.valid() || (c.rudder >= 0 && h.joints[std::size_t(c.rudder)].way != Joint::Way::Helm))
-                    return wrong("not a bridge control");
+                using Input = ShipControl::Input;
+                std::string source;
+                if (!(line >> c.limit >> c.clutch >> c.full >> c.rate >> c.reach >> source)) return wrong("not a bridge control");
+                if (source == "bow" || source == "stern") {
+                    c.input = source == "bow" ? Input::Bow : Input::Stern;
+                    for (const auto& other : h.joints) {
+                        const auto& d = other.control;
+                        if (d.input == c.input && (d.limit != c.limit || d.full != c.full || d.rate != c.rate))
+                            return wrong("unmatched thruster levers");
+                    }
+                } else if (source != "-") {
+                    const auto drive = std::ranges::find(h.joints, source, &Joint::name);
+                    if (drive == h.joints.end() || drive->way != Joint::Way::Helm) return wrong("missing steering gear");
+                    c.input = Input::Rudder;
+                    c.rudder = int(drive - h.joints.begin());
+                }
+                if (!c.valid()) return wrong("not a bridge control");
             }
             j.axis = glm::normalize(j.axis);
             h.joints.push_back(std::move(j));
@@ -224,6 +238,19 @@ quench::Result<ShipPlan> ShipPlan::parse(std::string_view text) {
                 return wrong("invalid bridge instrument or drive");
             const auto room = std::ranges::find(h.rooms, d.model, &Room::model);
             if (room == h.rooms.end() || room->circuit != Circuit::Bridge) return wrong("display outside a wheelhouse");
+        } else if (kind == "meters") {
+            auto& d = h.display;
+            const auto reads = [&](int& index, ShipControl::Input input) {
+                if (!joint(line, h.joints, index) || index < 0) return false;
+                const auto& j = h.joints[std::size_t(index)];
+                return j.way == Joint::Way::Control && j.control.input == input;
+            };
+            if (d.model.empty() || !d.meters.empty() || !(line >> d.meters) || d.model == d.meters ||
+                !reads(d.bow, ShipControl::Input::Bow) || !reads(d.stern, ShipControl::Input::Stern))
+                return wrong("invalid pair of pitch indicators");
+            const auto panel = std::ranges::find(h.parts, d.meters, &Part::model);
+            if (panel == h.parts.end() || panel->joint >= 0 || panel->places.size() != 1 || panel->places.front().pose() != glm::mat4(1))
+                return wrong("the thruster indicators need a fixed panel");
         } else if (kind == "lamp") {
             if (!lamp(line, h.joints, h.lamps.emplace_back())) return wrong("not a lamp");
         } else

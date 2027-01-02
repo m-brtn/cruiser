@@ -110,6 +110,8 @@ struct ShipPlan {
         std::string model;
         float bearing = 0;
         int scanner = -1, shaft = -1, rudder = -1;
+        std::string meters;
+        int bow = -1, stern = -1;
     };
     struct Hull {
         std::string id, kind;

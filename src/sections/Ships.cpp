@@ -31,7 +31,7 @@ using shiplamps::Circuit;
 
 namespace {
 // The kinds of ships.hlsl.
-enum : int { LensKind = 1, PaneKind = 2, PictureKind = 3, SaloonKind = 4, PoolKind = 5, DisplayKind = 6, LegendKind = 7, CardKind = 9 };
+enum : int { LensKind = 1, PaneKind = 2, PictureKind = 3, SaloonKind = 4, PoolKind = 5, DisplayKind = 6, LegendKind = 7, MeterKind = 8, CardKind = 9 };
 
 constexpr float kVisible = .15f;    // pixels that a ship may be off her true place before her models follow
 constexpr int kStarts = 64;         // parts that begin to load in one frame
@@ -110,10 +110,14 @@ Result<void> Ships::load(Scene& scene, SceneAssets& assets, SurfaceId surface) {
                     const auto middle = glm::vec3(local * glm::vec4(.5f * (part.low + part.high), 1)), size = .5f * (part.high - part.low);
                     const glm::vec3 half = glm::abs(glm::vec3(local[0])) * size.x + glm::abs(glm::vec3(local[1])) * size.y + glm::abs(glm::vec3(local[2])) * size.z;
                     // Keep fitted layers on one level, from the paint on a hull down to the cloth on a chair.
-                    const bool display = ship.hull->display.model == part.model;
+                    using Instrument = Member::Instrument;
+                    auto instrument = Instrument::None;
+                    if (ship.hull->display.model == part.model) instrument = Instrument::Display;
+                    else if (ship.hull->display.meters == part.model) instrument = Instrument::Meters;
+                    else if (part.joint >= 0 && ship.hull->joints[std::size_t(part.joint)].control.thruster()) instrument = Instrument::Lever;
                     const auto twin = std::ranges::find_if(ship.members, [&](const Member& m) {
                         return m.joint == part.joint && m.when == part.when && m.levels == part.levels && m.reach == part.reach && m.middle == middle && m.half == half &&
-                               m.local == local && m.display == display;
+                               m.local == local && m.instrument == instrument;
                     });
                     if (twin != ship.members.end() && !twin->flag && !part.model.ends_with("-flag")) {
                         twin->cuts.push_back({.model = part.model, .tint = part.tint});
@@ -122,7 +126,7 @@ Result<void> Ships::load(Scene& scene, SceneAssets& assets, SurfaceId surface) {
                     ship.members.push_back({.cuts = {{.model = part.model, .tint = part.tint}}, .local = local, .middle = middle, .half = half, .levels = part.levels,
                                             .reach = part.reach, .joint = part.joint, .number = number++, .when = part.when,
                                             .flag = part.model.ends_with("-flag"),
-                                            .beyondHull = part.joint >= 0 && ship.hull->joints[std::size_t(part.joint)].beyondHull(), .display = display});
+                                            .beyondHull = part.joint >= 0 && ship.hull->joints[std::size_t(part.joint)].beyondHull(), .instrument = instrument});
                 }
         for (const auto& far : row.far) {
             m_hullOf[far.model] = row.hull;
@@ -211,7 +215,8 @@ void Ships::dress(std::string_view path, MaterialDesc& m, SurfaceId cloth) const
     if (found != m_hullOf.end()) {
         const auto& rooms = m_plan.hulls[found->second].rooms;
         // A moving control keeps the same light field as the fixed parts of its desk.
-        const bool handle = name == "Liner / Power handle" || name == "Liner / Wheel grip" || name == "Liner / Helm order";
+        const bool handle = name == "Liner / Power handle" || name == "Liner / Wheel grip" || name == "Liner / Helm order" ||
+                            name.starts_with("Liner / Thrust ");
         auto at = handle ? std::ranges::find(rooms, Circuit::Bridge, &ShipPlan::Room::circuit)
                          : std::ranges::find(rooms, found->first, &ShipPlan::Room::model);
         if (at == rooms.end()) at = std::ranges::find(rooms, std::string_view{}, &ShipPlan::Room::model);
@@ -254,9 +259,9 @@ void Ships::dress(std::string_view path, MaterialDesc& m, SurfaceId cloth) const
         m = gloss::clearGlass(m); // clear guard over the power key
         return;
     }
-    if ((name == "Liner / Bridge keys" || name == "Liner / Helm order") && room) {
+    if ((name == "Liner / Bridge keys" || name == "Liner / Helm order" || name == "Liner / Thrust meters") && room) {
         m.surface = m_surface;
-        m.params[0] = {LegendKind, 0, 0, 0};
+        m.params[0] = {name == "Liner / Thrust meters" ? MeterKind : LegendKind, 0, 0, 0};
         m.textures[1] = m.textures[3]; // backlit ink. The switches have uniform metalness and roughness
         lightRoom();
         return;
@@ -650,7 +655,10 @@ bool Ships::turn(Ship& ship, const View& view) {
             }
         } else if (j.way == Way::Control) {
             const auto& c = j.control;
-            const float command = c.rudder < 0 ? ship.speed / .514444f : ship.turned[std::size_t(c.rudder)];
+            const float knots = ship.speed / .514444f;
+            float command = knots;
+            if (c.thruster()) command = ship.state == State::Sea ? c.transverse(-glm::degrees(ship.turning) * 60.f, knots) : 0.f;
+            else if (c.input == ShipControl::Input::Rudder) command = ship.turned[std::size_t(c.rudder)];
             ship.turned[k] = !first && near ? c.advance(was, command, dt) : c.order(command);
         } else if (spin != 0)
             ship.turned[k] = near ? std::remainder(was + 6.f * spin * dt, 360.f) : was;
@@ -823,8 +831,22 @@ void Ships::stream(SceneAssets& assets, Ship& ship, const View& view, bool switc
             }
             if (moved || changed(m.joint)) place(m);
             bool refresh = switched;
-            if (m.display && m.lod >= 0 && m.lod < 3) {
-                const auto data = repeater(ship).pack();
+            using Instrument = Member::Instrument;
+            if (m.lod >= 0 && m.instrument != Instrument::None) {
+                glm::vec3 data = m.readings;
+                if (m.instrument == Instrument::Display && m.lod < 3) data = repeater(ship).pack();
+                if (m.instrument == Instrument::Meters) {
+                    const auto& d = ship.hull->display;
+                    const auto pitch = [&](int k) {
+                        return ship.turned[std::size_t(k)] / ship.hull->joints[std::size_t(k)].control.limit;
+                    };
+                    data = {pitch(d.bow), pitch(d.stern), 0};
+                }
+                if (m.instrument == Instrument::Lever) {
+                    const auto k = std::size_t(m.joint);
+                    const auto axis = ship.hull->joints[k].axis;
+                    data = {glm::radians(ship.turned[k]), std::atan2(-axis.x, -axis.z), -.5f};
+                }
                 refresh |= data != std::exchange(m.readings, data);
             }
             if (refresh) colour(m);
@@ -1161,10 +1183,12 @@ std::optional<double> Ships::value(std::string_view name) const {
             if (j.way == ShipPlan::Joint::Way::Cover) return ship->roof.opening(j.cover.ramp);
         return {};
     }
-    if (what == "lever" || what == "wheel") {
+    if (what == "lever" || what == "wheel" || what == "bowpitch" || what == "sternpitch") {
+        using Input = ShipControl::Input;
+        const auto input = what == "lever" ? Input::Speed : what == "wheel" ? Input::Rudder : what == "bowpitch" ? Input::Bow : Input::Stern;
         for (std::size_t k = 0; k < ship->turned.size(); ++k) {
             const auto& j = ship->hull->joints[k];
-            if (j.way == ShipPlan::Joint::Way::Control && (j.control.rudder < 0) == (what == "lever")) return ship->turned[k];
+            if (j.way == ShipPlan::Joint::Way::Control && j.control.input == input) return ship->turned[k];
         }
         return {};
     }

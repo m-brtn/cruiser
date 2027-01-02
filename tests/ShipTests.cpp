@@ -38,10 +38,31 @@ void bridgeControls(const ShipPlan& plan) {
     for (const auto& h : plan.hulls) {
         if (h.kind != "liner") continue;
         int n = 0, wheels = 0;
+        int ends[2]{};
         for (const auto& j : h.joints) {
             if (j.way != Way::Control) continue;
             const auto& c = j.control;
             check(c.valid(), "valid travel on the control");
+            if (c.thruster()) {
+                const bool bow = c.input == ShipControl::Input::Bow;
+                const float hard = bow ? 30.f : -30.f;
+                ++ends[bow ? 0 : 1];
+                check(c.limit == 30.f && c.full == 16.f && c.clutch == 0.f && c.rate == 65.f, "thruster lever limits");
+                check(c.order(c.transverse(20.f, 0.f)) == hard && c.order(c.transverse(-16.f, 1.f)) == -hard, "collective has both stops");
+                check(c.order(c.transverse(8.f, 2.f)) == .5f * hard && c.order(c.transverse(8.f, -4.f)) == .25f * hard,
+                      "tunnel thrust falls with way on, ahead and astern");
+                check(c.transverse(8.f, 6.f) == 0 && c.transverse(-20.f, -16.f) == 0, "parked at speed");
+                for (float tick : {1.f/30, 1.f/60, 1.f/120}) {
+                    float grip = -hard;
+                    for (int k = 0; k < int(1.f/tick); ++k) {
+                        const float next = c.advance(grip, c.transverse(16.f, 0.f), tick);
+                        check((next-grip)*hard>=0 && std::abs(next-grip)<=c.rate*tick+.00001f, "a thruster grip follows the linkage");
+                        grip = next;
+                    }
+                    check(grip == hard && c.advance(grip, 0.f, 0.f) == hard, "a pitch reversal reaches the other stop");
+                }
+                continue;
+            }
             if (c.rudder >= 0) {
                 ++wheels;
                 check(c.rudder == h.display.rudder, "the LCD and wheel use the same rudder");
@@ -73,10 +94,23 @@ void bridgeControls(const ShipPlan& plan) {
                 check(a == 78.f && c.advance(a, 0, 0) == a, "a lever reaches its stop and pauses");
             }
         }
+        check(ends[0] == 3 && ends[1] == 3, "one stick per end on the bridge and at both wings");
+        check(!h.display.meters.empty() && h.display.bow >= 0 && h.display.stern >= 0, "pitch indicators connected");
         check(wheels == 1, "one steering wheel on the centre line", wheels);
         check(n == 3, "one pair of power handles at the main console and one on each wing", n);
     }
     const auto text = read(ASSETS "/ships/ships.txt");
+    const std::string meters = "meters ship-liner-thrust-meters bow-main stern-main";
+    const auto at = text.find(meters);
+    check(at != std::string::npos, "installed panel");
+    if (at != std::string::npos)
+        for (const char* row : {"meters unknown bow-main stern-main", "meters ship-liner-watch bow-main stern-main",
+                                "meters ship-liner-thrust-meters stern-main bow-main", "meters ship-liner-thrust-meters - stern-main",
+                                "meters ship-liner-thrust-meters bow-main power-main", "meters ship-liner-thrust-meters bow-main"}) {
+            auto broken = text;
+            broken.replace(at, meters.size(), row);
+            check(!ShipPlan::parse(broken), "bad pitch indicator rejected");
+        }
     const std::string drive = "78 20 24 115 64 -";
     auto where = text.find(drive);
     check(where != std::string::npos, "installed telegraph drive");

@@ -695,8 +695,14 @@ joint wind-vane - vane 0.984 52.21 -44 0 1 0 0 0 0 0 0.47 0.73 0.8 43
 joint wind-cups - cups 0.984 52.012 -44 0 1 0 31.20685 0 0 0 0.47 0.73 0.8 43
 joint follow-up - control 0 27.913 -87.473 0 -0.50754 -0.86163 0 0 0 0 150 0 40 90 64 rudder-starboard
 joint power-port - control -17.42946 27.9716 -84.06254 -0.24192 0 0.9703 0 0 0 0 78 20 24 115 64 -
+joint bow-port - control -17.65288 27.92975 -83.36074 -0.9703 0 -0.24192 0 0 0 0 30 0 16 65 64 bow
+joint stern-port - control -17.5345 27.92975 -83.33123 -0.9703 0 -0.24192 0 0 0 0 30 0 16 65 64 stern
 joint power-main - control 2.75955 27.9716 -87.36099 -0.98769 0 -0.15643 0 0 0 0 78 20 24 115 64 -
+joint bow-main - control 2.04095 27.92975 -87.52239 0.15643 0 -0.98769 0 0 0 0 30 0 16 65 64 bow
+joint stern-main - control 2.02186 27.92975 -87.40189 0.15643 0 -0.98769 0 0 0 0 30 0 16 65 64 stern
 joint power-starboard - control 17.61961 27.9716 -83.29989 -0.24192 0 -0.9703 0 0 0 0 78 20 24 115 64 -
+joint bow-starboard - control 17.4874 27.92975 -84.02442 0.9703 0 -0.24192 0 0 0 0 30 0 16 65 64 bow
+joint stern-starboard - control 17.36903 27.92975 -83.99491 0.9703 0 -0.24192 0 0 0 0 30 0 16 65 64 stern
 part ship-hesperine-hull-fore spa - - 54 190 620 0 -20.18 -7.9 -135 20.18 38.414 -33.331  0 0 0 0 0
 part ship-hesperine-hull-middle spa - - 54 190 620 0 -17.475 -7.9 -131.73357 17.475 52.616 133.20351  0 0 0 0 0
 part ship-hesperine-hull-aft spa - - 54 190 620 0 -17.475 -7.9 39.2 17.475 53.426 135  0 0 0 0 0
@@ -944,6 +950,7 @@ part ship-liner-lagoon-5 spa - - 13 34 74 165 -0.37601 0 -1.021 0.37601 1.005 0.
 part ship-liner-lagoon-1 spa - - 13 34 74 165 -0.37601 0 -1.021 0.37601 1.005 0.988  12.02111 27.75 -21.83457 -89.33379 0  13.21536 30 80.32203 90.02358 0
 part ship-liner-baltic-3 spa - - 13 34 74 165 -0.37601 0 -1.021 0.37601 1.005 0.988  -5.63033 27.75 -9.95495 178.45869 0  10.20844 26.77 24.07592 -89.77662 0  13.19106 30 77.50186 90.25928 0  6.2498 30 93.19034 180.45448 0  11.1204 30 89.10629 178.96872 0
 part ship-liner-baltic-4 spa - - 13 34 74 165 -0.37601 0 -1.021 0.37601 1.005 0.988  10.23223 26.77 18.3975 -91.36813 0  -13.19164 30 63.42558 -88.3694 0
+part ship-liner-thrust-meters spa - - 5 14 31 64 -17.73332 27.9492 -87.5917 17.51946 27.9492 -83.18377  0 0 0 0 0
 part ship-hesperine-hull-at-sea s - - 54 190 620 0 -20.42427 -10.05096 -17.4 20.42427 -6.12955 -14.5  0 0 0 0 0
 part ship-liner-rudder-starboard spa rudder-starboard - 12.3 43.1 140.7 70 5.47566 -7.10178 124.93 6.32434 -0.4 129.55  0 0 0 0 0
 part ship-liner-rudder-port spa rudder-port - 12.3 43.1 140.7 70 -6.32434 -7.10178 124.93 -5.47566 -0.4 129.55  0 0 0 0 0
@@ -991,8 +998,14 @@ part ship-liner-wind-vane spa wind-vane - 5 14 27 43 0.957 52.129 -44.154 1.011 
 part ship-liner-wind-cups spa wind-cups - 5 14 27 43 0.89952 51.974 -44.12674 1.124 52.05 -43.87645  0 0 0 0 0
 part ship-liner-handwheel spa follow-up - 5 14 31 64 -0.1155 27.86633 -87.49205 0.1155 28.03222 -87.30267  0 0 0 0 0
 part ship-liner-telegraph-port spa power-port - 5 14 31 64 -17.4543 27.9606 -84.12273 -17.40462 28.0662 -84.00233  0 0 0 0 0
+part ship-liner-bow-port spa bow-port - 5 14 31 64 -17.69578 27.92275 -83.40364 -17.60998 28.0584 -83.31784  0 0 0 0 0
+part ship-liner-stern-port spa stern-port - 5 14 31 64 -17.5774 27.92275 -83.37412 -17.4916 28.0584 -83.28832  0 0 0 0 0
 part ship-liner-telegraph-main spa power-main - 5 14 31 64 2.69914 27.9606 -87.38101 2.81995 28.0662 -87.34097  0 0 0 0 0
+part ship-liner-bow-main spa bow-main - 5 14 31 64 1.99795 27.92275 -87.56538 2.08395 28.0584 -87.47939  0 0 0 0 0
+part ship-liner-stern-main spa stern-main - 5 14 31 64 1.97886 27.92275 -87.44489 2.06486 28.0584 -87.35889  0 0 0 0 0
 part ship-liner-telegraph-starboard spa power-starboard - 5 14 31 64 17.59477 27.9606 -83.36008 17.64445 28.0662 -83.23969  0 0 0 0 0
+part ship-liner-bow-starboard spa bow-starboard - 5 14 31 64 17.4445 27.92275 -84.06732 17.5303 28.0584 -83.98152  0 0 0 0 0
+part ship-liner-stern-starboard spa stern-starboard - 5 14 31 64 17.32612 27.92275 -84.03781 17.41193 28.0584 -83.95201  0 0 0 0 0
 part ship-hesperine-hull-bridge p - - 10.5 36.8 120.1 330 -0.755 -0.9436 -5 0.755 1.02859 0.15  -21.046 3.86 -25.1 -90 0
 part ship-liner-brow p - - 13.2 46.3 151 330 -0.71291 0 -7.40979 0.71292 1.84275 0.13  -23.472 2.5 50.5 -90 0
 part ship-liner-lights pan - - 81 285 930 6000 -0.1305 17.41674 -134.061 0.1305 52.74326 133.1712  0 0 0 0 0
@@ -1131,6 +1144,7 @@ lead -2.269 6.468 132.364 -0.044 0.367 0.929 port any 2
 room materials/marine/traffic-ship-hesperine 0 -15.55 29.72 -81 15.55 32.13 -58.85 daylight
 room materials/marine/traffic-ship-hesperine-watch 0 -19.64 26.95 -89.65 19.64 29.278 -80.08 daylight bridge ship-liner-watch
 display ship-liner-watch scanner-1 -109.806 propeller-starboard rudder-starboard
+meters ship-liner-thrust-meters bow-main stern-main
 room materials/marine/traffic-ship-hesperine-pantry 0 -6.06 30.16 -5.27 6.06 32.668 -1.61 daylight saloon ship-liner-pantry
 lamp saloon spa - -5.36 32.57 12.45 1 0.5972 0.26225 0.098 beam 0 -0.914 0.405 47 143
 lamp saloon spa - 5.36 32.57 12.45 1 0.5972 0.26225 0.098 beam 0 -0.914 0.405 47 143
