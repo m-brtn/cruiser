@@ -985,6 +985,10 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
     they take away the lulls and sets that the sea already has.
   - Variety comes from rest, from rare layers and from room between the waves. Giving every loud wave all layers made them alike, and so did a voice for every small wave under a loud one.
     After a change of the takes, the weights or the layers compare the loud moments with `surf_sound`, which sets them against a mix of two takes, and count the takes of five minutes at one place (`set surf_log 1`): none twice in a row, also not between the murmur and a single wave, no `surf_repeats`.
+  - A rest alone is no variety. With few takes and a steady rate the murmur went round the same 28 in the same order every 10.7 seconds, and that was a loop. Count how long a take stays away in the
+    middle (at least 1.7 times its rest) and how well the take so many places back foretells the next.
+  - Sand never borrows from the rocky shore, also not when its own takes rest. What runs up the sand may not use up what the breakers need.
+  - Land on the way muffles ([SurfLand](src/sections/SurfLand.h)). Listen in a cove behind a ridge in a storm, on the other side of it, and sail round the end of it: no jump.
   - It belongs to the scene: distance, side, travel time, air, cabin and water over the ear. Keep it under a running engine, and the far shore a murmur without hiss.
   - Name no place. A shore is known by its slope, its `barrier` rows and the waves (`Director::kindAt`, `Beaches`). What the picture shows as the wash of sand comes from
     `waterWashTurns` in Quench, which `Beaches::turns` repeats. Change both together.

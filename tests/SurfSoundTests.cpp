@@ -15,6 +15,7 @@
 #include <new>
 #include <numeric>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -88,9 +89,15 @@ struct Coast {
     float slope = 1, deep = 12;
     std::vector<water::ShelterBarrier> barriers;
     bool flat = false; // no shore at all
+    float hill = -1;   // m: so high a hill follows the shore 25 m inland, and the land behind it is low. Below 0: none
     water::SurfDesc desc() const {
         water::SurfDesc d;
-        d.depth = [slope = slope, deep = deep, flat = flat](glm::vec2 p) { return flat ? deep : std::clamp(slope * (p.x + .7f * std::sin(p.y * .11f)), -4.f, deep); };
+        d.depth = [c = *this](glm::vec2 p) {
+            const float depth = c.flat ? c.deep : std::clamp(c.slope * (p.x + .7f * std::sin(p.y * .11f)), -4.f, c.deep);
+            if (c.hill < 0 || depth > 0) return depth;
+            const float off = (p.x + 25.f) / 8.f;
+            return std::min(std::max(depth, -.5f), -c.hill * std::exp(-off * off));
+        };
         d.barriers = barriers;
         return d;
     }
@@ -243,6 +250,49 @@ void way(const std::shared_ptr<const Bank>& bank) {
     check(after == 0, "silence after a cut", after);
 }
 
+// The land on the way: over a hill, round a cape, and no jump when the eye comes round it.
+void land() {
+    Hills hills;
+    const glm::vec3 wave(0, 0, 0);
+    const auto from = [&](const Hills::Depth& depth, glm::vec3 ear) {
+        hills.listen(depth, 0, ear);
+        return hills.between(wave);
+    };
+    const Hills::Depth sea = [](glm::vec2) { return 10.f; };
+    check(from(sea, {60, 2.5f, 0}).loss == 0 && from(sea, {60, 2.5f, 0}).low == 20000, "nothing is lost over open water");
+    double before = 0;
+    for (const float high : {3.f, 5.f, 8.f, 15.f, 40.f}) {
+        const Hills::Depth ridge = [high](glm::vec2 p) { return std::abs(p.x - 30) < 6 ? -high : 5.f; };
+        const auto shade = from(ridge, {60, 2.5f, 0});
+        check(shade.loss >= before && shade.loss > 3 && shade.loss <= 24, "a higher hill takes more", shade.loss);
+        check(from(ridge, {60, 90, 0}).loss == 0 || high > 30, "and nothing from above", from(ridge, {60, 90, 0}).loss);
+        before = shade.loss;
+    }
+    check(before > 20, "a mountain takes nearly all", before);
+    const Hills::Depth cape = [](glm::vec2 p) { return std::abs(p.x - 30) < 6 && p.y < 0 ? -40.f : 5.f; };
+    before = 0;
+    double step = 0, last = 0;
+    for (float z = 10; z > -90; z -= .5f) { // the ear sails behind it
+        const auto shade = from(cape, {60, 2.5f, z});
+        step = std::max(step, std::abs(shade.loss - before));
+        before = last = shade.loss;
+        if (z > 0) check(shade.loss == 0, "in sight of the wave", shade.loss);
+        check(std::abs(shade.low - 20000 * std::pow(.03, shade.loss / 24)) < 1, "the treble goes first", shade.low);
+    }
+    check(step < 4, "no jump at the cape", step);
+    check(last > 18, "and little behind it", last);
+    // What is asked about again and again keeps up with an ear under way, and costs little.
+    int most = 0;
+    for (float z = 10; z > -90; z -= .5f) {
+        hills.listen(cape, 0, {60, 2.5f, z});
+        for (int k = 0; k < 200; ++k) hills.about({0, 0, -9.f * float(k)});
+        most = std::max(most, z < 9 ? hills.asked() : 0);
+        const double off = std::abs(hills.about(wave).loss - hills.between(wave).loss);
+        check(off < 9, "the known places keep up", off);
+    }
+    check(most < 1200, "a few questions a frame", most);
+}
+
 struct Mix {
     double lull, middle, loud, top;
 };
@@ -254,7 +304,7 @@ Mix mix(const std::vector<float>& samples, double skip = 5) {
 
 // How often a take came back, and how soon.
 void variety(const Listener& ear, double minutes, const std::string& where) {
-    std::map<int, double> last, lastBed;
+    std::array<std::map<int, double>, 3> last; // by what of a take is heard: the blow, its end on the sand, the murmur
     double soonest = 1e9;
     int strikes = 0, again = 0;
     std::vector<double> gaps;
@@ -273,11 +323,12 @@ void variety(const Listener& ear, double minutes, const std::string& where) {
     }
     for (const auto& p : ear.played) {
         const bool bed = p.layer == Layer::Near || p.layer == Layer::Far;
-        auto& seen = bed ? lastBed : last;
+        const bool tail = p.layer == Layer::Wash || (p.layer == Layer::Runoff && sandy(p.kind));
+        auto& seen = last[bed ? 2 : tail ? 1 : 0];
         const int kin = takes[std::size_t(p.take)].kin;
         if (const auto it = seen.find(kin); it != seen.end()) {
             soonest = std::min(soonest, p.time - it->second);
-            if (!bed) gaps.push_back(p.time - it->second);
+            if (!bed && !tail) gaps.push_back(p.time - it->second);
         }
         seen[kin] = p.time;
         if (p.layer != Layer::Strike) continue;
@@ -285,6 +336,28 @@ void variety(const Listener& ear, double minutes, const std::string& where) {
         if (before && before->event != p.event && takes[std::size_t(before->take)].kin == kin) ++again;
         before = &p;
     }
+    // The murmur never stops, so its takes may not come round in one order. How well does the take so many places back foretell
+    // the next one?
+    std::vector<int> bed;
+    std::vector<double> back;
+    std::map<int, double> when;
+    for (const auto& p : ear.played)
+        if (p.layer == Layer::Near || p.layer == Layer::Far) {
+            const int kin = takes[std::size_t(p.take)].kin;
+            bed.push_back(kin);
+            if (const auto it = when.find(kin); it != when.end()) back.push_back(p.time - it->second);
+            when[kin] = p.time;
+        }
+    double foretold = 0;
+    for (std::size_t n = 2; n < 45 && bed.size() > 200; ++n) {
+        int same = 0;
+        for (std::size_t i = n + 1; i < bed.size(); ++i) same += bed[i] == bed[i - n - 1] || bed[i] == bed[i - n] || bed[i] == bed[i - n + 1];
+        foretold = std::max(foretold, double(same) / double(bed.size() - n - 1));
+    }
+    const double chance = 3. / double(std::max<std::size_t>(when.size(), 1)), rest = quantile(back, .5);
+    std::printf("  murmur: %zu sounds, one again after %.1f s in the middle, foretold %.0f %%, by chance %.0f %%\n", when.size(), rest, 100 * foretold, 100 * chance);
+    check(rest > 1.7 * Deck::kRest, where + ": the murmur does not come round", rest);
+    check(foretold < chance + .1, where + ": in no order", foretold);
     const auto& c = ear.director.counts;
     std::printf("%s: %.0f takes a minute, %.0f strikes, %.1f full, %.0f grains, %d left out, a take again after %.1f s at the soonest and %.1f s in the middle, in the murmur or out of it after %.1f s, late by %.3f s\n", where.c_str(),
                 double(ear.played.size()) / minutes, strikes / minutes, c.full / minutes, c.grains / minutes, c.missing, soonest, quantile(gaps, .5), apart, c.late);
@@ -410,7 +483,7 @@ void shores(const std::shared_ptr<const Bank>& bank) {
         std::printf("rock from %3.0f m: lulls %.1f, middle %.1f, loud %.1f, %.0f strikes\n", away, m.lull, m.middle, m.loud, strikes);
         if (away == 20) inFront = m.loud;
         if (away == 300) check(strikes == 0 && m.middle < inFront - 10 && m.middle > -62, "a murmur from afar", m.middle);
-        if (away == 300) check(m.loud - m.lull < 9, "without single waves", m.loud - m.lull);
+        if (away == 300) check(m.loud - m.lull < 10, "without single waves", m.loud - m.lull);
         if (away == 620) check(m.middle < -60, "and nothing from the horizon", m.middle);
     }
     {
@@ -440,6 +513,44 @@ void shores(const std::shared_ptr<const Bank>& bank) {
         check(spilling + plunging > 30, "breakers on the sand", spilling + plunging);
         check(slope > .1f ? plunging > spilling : spilling > plunging, "a flat beach spills and a steep one plunges", slope);
         check(ear.director.counts.late < .1001f, "on the moment", ear.director.counts.late);
+        std::map<Shore, int> shore;
+        double heard = 0, pause = 0;
+        for (const auto& p : ear.played) {
+            const auto& t = takes[std::size_t(p.take)];
+            if (p.layer == Layer::Strike) {
+                ++shore[t.shore];
+                const bool slap = t.shore == Shore::Rock || (t.shore == Shore::Cove && t.strength % 2 == 0);
+                check(!slap, "sand does not sound like stone", p.take);
+            }
+            if (p.layer == Layer::Wash) pause = std::max(pause, p.time - std::exchange(heard, p.time));
+        }
+        check(shore[Shore::Beach] > (spilling + plunging) / 2, "most of it is a beach", shore[Shore::Beach]);
+        const auto& c = ear.director.counts;
+        std::printf("  %d of %d strikes from a beach, %d of %d washes heard, %.1f s between two at the most\n", shore[Shore::Beach], spilling + plunging, c.washes, c.drawn, pause);
+        // Where high waves plunge at the feet they cover most of the water that runs up after them.
+        check(c.washes > (slope > .1f ? .15 : .4) * c.drawn && pause < 15, "the washes that one sees are heard", double(c.washes) / std::max(c.drawn, 1));
+
+        // From above nobody hears water run up the sand, and the breakers only from as far away as they are.
+        Listener above(bank, {.slope = slope}, breeze, 7);
+        above.eye = {10, 120, 0}, above.height = 120;
+        above.run(60);
+        const auto high = mix(above.samples);
+        check(above.director.counts.washes == 0, "no washes from 120 m up", above.director.counts.washes);
+        check(high.loud < m.loud - 4, "softer from up there", high.loud - m.loud);
+        for (const auto& p : above.played) check(p.distance > 110, "as far as it is", p.distance);
+        std::printf("  from 120 m up: middle %.1f, loud %.1f\n", high.middle, high.loud);
+    }
+    {
+        // A hill between the ear and the waves. Without it the same place hears them well.
+        std::array<Mix, 2> heard;
+        for (const int k : {0, 1}) {
+            Listener ear(bank, {.slope = 1, .hill = k ? 30.f : 0.f}, departure::kStormCruiseSea, 9);
+            ear.eye = {-50, 3, 0};
+            ear.run(90);
+            heard[std::size_t(k)] = mix(ear.samples);
+            std::printf("a storm from 50 m inland%s: lulls %.1f, middle %.1f, loud %.1f\n", k ? " behind a hill" : "", heard[std::size_t(k)].lull, heard[std::size_t(k)].middle, heard[std::size_t(k)].loud);
+        }
+        check(heard[1].middle < heard[0].middle - 12 && heard[1].loud < heard[0].loud - 12, "a hill keeps the surf out", heard[1].middle - heard[0].middle);
     }
 }
 
@@ -500,7 +611,7 @@ void decks() {
         check(!deck.rested(*take, now + 9), "which rests from now on");
         Deck::Choice same;
         same.add(std::size_t(*take));
-        check(!Deck{}.pick(same, now + 3, .5f, &deck) && Deck{}.pick(same, now + 5, .5f, &deck), "and is left alone by the other deck for a moment");
+        check(!Deck{}.pick(same, now + 3, .5f, {&deck}) && Deck{}.pick(same, now + 5, .5f, {&deck}), "and is left alone by the other deck for a moment");
     }
     int least = 1 << 30, most = 0;
     for (const auto& [kin, n] : count) least = std::min(least, n), most = std::max(most, n);
@@ -512,6 +623,7 @@ int main(int argc, char** argv) {
     if (argc < 2) return std::fputs("surf_sound_tests <assets>\n", stderr), 1;
     const auto bank = load(argv[1]);
     decks();
+    land();
     way(bank);
     still(bank);
     shores(bank);

@@ -1287,27 +1287,32 @@ The recordings are 90 single waves from [Saltwind](assets_src/sounds/CREDITS.md#
 [SurfSound](src/sections/SurfSound.h) chooses among them for each wave:
 
 - **Which shore.** Rock, a gully, a mound of rubble and a wall are told apart by the coast of the surf and by the `barrier` rows of the plans. On sand the waves spill or plunge by
-  the slope of the beach and the length of the waves. Each shore has a mix of its own from all four collections.
+  the slope of the beach and the length of the waves. Rock, rubble and walls have mixes of their own from all four collections. Sand has the beach, the open sea and the soft waves
+  of the cove. When those all rest it takes another strength of them, and never the rocky shore or a slap.
 - **How strong.** The height of the wave picks the strength of the recording and its pitch: a high wave is slower and deeper. Its energy sets the level.
 - **No two alike.** A recording rests for at least 10 seconds and 6 others, together with those that sound like it. The murmur and the single waves keep 4 seconds between them. Pitch, tone and side change a little each time.
   Only about one wave in twelve is built of several recordings: the blow, its weight, the water that falls back and the water that runs off. Chance leaves some of them out, so no two are built alike.
   When every loud wave had all of them, they sounded the same. A wave that does not stand out from what still sounds is left to the murmur.
+- **On the sand** the water that runs up is heard within 70 m, nearly always at your feet and seldom from farther off. From high above the beach you hear the breakers only.
 - **Close and far.** Up to 110 m you hear single waves. From there to 240 m they go over into a soft murmur that swells with the sets, and after some 600 m there is nothing.
-  The murmur is put together from overlapping single waves too.
+  The murmur is put together from overlapping single waves too: from all 52 that are long enough, in no order, each begun at another point and slowed down.
+- **Land between.** A hill or a headland between a wave and the ear takes up to 24 dB, and the treble first. How much follows from the detour over its crest or round its end
+  ([SurfLand](src/sections/SurfLand.h)). A cove behind a ridge is quiet while the other side roars. Moles, quays, ships and houses do not muffle yet.
 - **Calm water** laps at stones and sand within 60 m. A mirror is silent.
 - **The ear.** The air takes the treble on the way. A cabin keeps the hiss out, and under water only the weight is left. At night the far shore is heard a little better.
 
 [SurfSand](src/sections/SurfSand.h) finds the beaches around the eye and the waves that break on them, for Quench follows steep shores only. [SurfMix](src/sections/SurfMix.h)
 lays the recordings over one another as one voice of the mixer. [CabinWalls](src/sections/CabinWalls.h) is shared with the [horns](#boat-horns).
 
-Run `ctest --preset release -R '^(surf_sound|isles_surf_sound)$'`. `surf_sound` plays made coasts to a file in memory and checks levels, variety, timing and silence. The
-[scenario](scenarios/isles_surf_sound.txt) visits six places and records `build/release/checks/isles_surf_sound.wav` without playing it. In a scenario `set surf_sound 0` mutes the surf,
+Run `ctest --preset release -R '^(surf_sound|isles_surf_sound)$'`. `surf_sound` plays made coasts to a file in memory and checks levels, variety, timing, silence and the land between. The
+[scenario](scenarios/isles_surf_sound.txt) visits nine places and records `build/release/checks/isles_surf_sound.wav` without playing it. In a scenario `set surf_sound 0` mutes the surf,
 `set surf_log 1` writes each recording that is played to the log, and `set surf_<layer> 0` takes one layer away: `strike`, `body`, `fall`, `runoff`, `wash`, `lap`, `near` or `far`. Readings:
 
 | Reading | What it says |
 | --- | --- |
 | `surf_events`, `surf_full` | waves that were near enough to be heard alone, and those with all layers |
 | `surf_laps`, `surf_washes`, `surf_grains` | laps, washes on sand and pieces of the murmur so far |
+| `surf_drawn` | washes of the picture within 70 m of the eye that were high enough to be heard, played or not |
 | `surf_parts`, `surf_parts_most`, `surf_dropped` | recordings that sound now, the most so far, and those that found no place |
 | `surf_repeats` | recordings that came back before they had rested: always 0 |
 | `surf_late` | how late the latest strike was, in seconds: at most 0.09 |

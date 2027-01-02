@@ -1,5 +1,5 @@
-# The surf as it is heard: a mole in a fresh sea, a beach, a cliff in a storm, a calm cove, far off the coast and the open
-# bay. Record it with --audio-capture FILE.wav. The takes are in the log (surf_log). The counts depend on the waves of the
+# The surf as it is heard: a mole in a fresh sea, a beach from its edge and from the air, a cliff in a storm, a ridge from
+# both sides, far off the coast, a calm cove and the open bay. Record it with --audio-capture FILE.wav. The takes are in the log (surf_log). The counts depend on the waves of the
 # moment, so they are wide.
 section isles
 windows off
@@ -65,6 +65,17 @@ expect d_surf_events > 5
 expect d_surf_washes > 1
 expect surf_repeats == 0
 
+# The same beach from 120 m above it: the breakers, far down, and no water on the sand.
+set drone -3089,120,-6700,270,-40,56
+wait 3
+mark surf_events
+mark surf_washes
+mark surf_drawn
+wait 8
+expect d_surf_events > 3
+expect d_surf_washes == 0
+expect d_surf_drawn == 0
+
 # The west cliff in a storm.
 set departure Storm
 set drone 1956.5,2.6,-1666.7,43.6,0.5,56
@@ -76,7 +87,21 @@ expect surf_murmur > -60
 audio_measure 4
 expect audio_rms > .001
 
-# Three hundred metres off it: a murmur, and no single wave.
+# A ridge whose seaward side takes the storm, and the cove behind it. The land keeps most of the surf out. Over two minutes
+# the cove lies some 14 dB lower. Four seconds swing by several, so each side has room. surf_sound checks the loss itself.
+set drone 210,2.5,-1015,180,0,70
+wait 12
+audio_measure 4
+expect audio_rms > .005
+set drone 210,2.5,-942,0,0,70
+wait 8
+audio_measure 4
+expect audio_rms < .006
+wait 5
+audio_measure 4
+expect audio_rms < .006
+
+# Three hundred metres off the cliff: a murmur, and no single wave.
 set drone 1749.7,2.6,-1883.9,43.6,0.5,56
 wait 3
 mark surf_grains

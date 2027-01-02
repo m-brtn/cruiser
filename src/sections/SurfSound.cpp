@@ -26,9 +26,12 @@ constexpr double kJoin = 1.1;    // s and ...
 constexpr float kBeside = 12, kAngle = .35f; // ... m, or a share of the distance: blows that are one wave to the ear
 constexpr float kLate = .09f;    // s that a strike may come late for the sake of its onset. One notices some .12 s
 constexpr float kSingle = 110, kNone = 240; // m: where single waves begin to go over into the murmur, and where it has all
+constexpr float kGone = 620;     // m: nothing of it is left
 constexpr float kSand = 2.5f;    // dB over the law for stone, so that a beach on a usual day is heard from 15 m
 constexpr float kSpills = 2;     // dB: how much softer a wave is that only spills down its front
 constexpr float kFar = -45;      // the murmur of 600 m of shore with waves of 1.5 m, 100 m away
+constexpr float kWashes = 70;    // m: how far away water that runs up the sand is heard
+constexpr float kFaint = -62;    // LUFS: softer waves do not belong to the murmur near by
 constexpr float kBreaks = .35f;  // m: lower waves only lap
 
 constexpr std::array<float, 6> kHeights{0, .25f, .5f, 1, 2, 4}; // m, the wave of each strength
@@ -57,12 +60,26 @@ Deck::Choice slaps(int strength) {
             for (const char* l = letters; *l; ++l) c.add(std::size_t(find(shore, at, *l)));
     return c;
 }
+// Everything that is long enough to go into the murmur. From afar all shores sound alike.
 const Deck::Choice kMurmur = [] {
     Deck::Choice c;
     for (std::size_t k = 0; k < takes.size(); ++k)
-        if (takes[k].strength == 5 || (takes[k].strength == 4 && takes[k].shore != Shore::Cove)) c.add(k);
+        if (takes[k].strength >= 3) c.add(k);
     return c;
 }();
+// What may be heard on sand: a beach, and the waves of a cove and of the open sea that swell up and do not slap. Rise of the
+// K-weighted level in 40 ms, measured: 4 to 7 dB in these coves and 15 to 32 in the others, 5 to 11 in the sea but for two.
+const Deck::Choice kSoft = [] {
+    Deck::Choice c;
+    for (std::size_t k = 0; k < takes.size(); ++k) {
+        const auto& t = takes[k];
+        const bool sharp = t.shore == Shore::Rock || (t.shore == Shore::Cove && t.strength % 2 == 0) || (t.shore == Shore::Sea && t.strength == 3 && (t.letter == 'C' || t.letter == 'D'));
+        if (!sharp) c.add(k);
+    }
+    return c;
+}();
+// What is left of the energy of a murmur that has to lose so many dB, by the law of its level.
+float through(float loss) { return std::pow(10.f, -.1f / kLaw * loss); }
 } // namespace
 
 // ---------------------------------------------------------------------------------------------------------------- Deck
@@ -80,12 +97,13 @@ void Deck::played(int take, double now, double starts) {
     order[kin] = ++picks;
 }
 
-std::optional<int> Deck::pick(const Choice& from, double now, float chance, const Deck* other) {
+std::optional<int> Deck::pick(const Choice& from, double now, float chance, std::initializer_list<const Deck*> others, bool any) const {
     std::array<std::pair<double, int>, takes.size()> free;
     std::size_t count = 0;
     for (std::size_t k = 0; k < takes.size(); ++k)
-        if (from.has(k) && rested(int(k), now) && !(other && other->fresh(int(k), now))) free[count++] = {last[takes[k].kin], int(k)};
+        if (from.has(k) && rested(int(k), now) && std::ranges::none_of(others, [&](const Deck* o) { return o->fresh(int(k), now); })) free[count++] = {last[takes[k].kin], int(k)};
     if (!count) return std::nullopt;
+    if (any) return free[std::min(count - 1, std::size_t(chance * float(count)))].second;
     std::sort(free.begin(), free.begin() + std::ptrdiff_t(count));
     // All that were never heard are equally old.
     std::size_t half = std::max<std::size_t>(1, (count + 1) / 2);
@@ -107,7 +125,8 @@ void Director::clear() {
     m_time = -1;
     m_eye = glm::vec3(1e9f);
     m_sounds = m_far = -99;
-    m_lately = m_mean = 0;
+    m_lately = m_mean = m_listened = 0;
+    m_hills.clear();
 }
 
 float Director::levelOf(float source, float distance) const {
@@ -130,16 +149,17 @@ Kind Director::kindAt(const water::Surf& surf, const water::SurfBlow& blow) cons
 
 void Director::send(int take, const Ask& ask, Breakers& out) {
     const auto& t = takes[std::size_t(take)];
-    auto& deck = ask.bed ? m_bed : m_near;
+    const bool bed = beds(ask.layer);
+    auto& deck = bed ? m_bed : tails(ask) ? m_tails : m_near;
     if (!deck.rested(take, m_now)) ++counts.repeats;
     const double due = ask.at - double((ask.mark - ask.from) / ask.rate);
     deck.played(take, m_now, due);
-    Cue cue{.take = take, .at = std::max(due, m_now), .from = ask.from, .until = ask.until, .rate = ask.rate, .bed = ask.bed,
+    Cue cue{.take = take, .at = std::max(due, m_now), .from = ask.from, .until = ask.until, .rate = ask.rate, .bed = bed,
             .in = ask.in, .out = ask.out, .low = ask.low, .tilt = ask.tilt, .place = ask.place, .lean = ask.lean, .air = ask.air, .level = ask.level};
     // No recording is raised by more than 6 dB, or its floor comes up with it.
     const float gain = std::min(ask.level - t.loud, 6.f);
     // A tilt lifts one half of the spectrum and lowers the other, which is louder than neither.
-    cue.gain = amplitude(gain - decibels(std::cosh(.368f * ask.tilt))) / (ask.bed ? 1.f : falloff(ask.distance));
+    cue.gain = amplitude(gain - decibels(std::cosh(.368f * ask.tilt))) / (bed ? 1.f : falloff(ask.distance));
     if (!out.push(cue)) return;
     ++counts.plays;
     const double late = std::max(m_now - due, 0.);
@@ -149,23 +169,41 @@ void Director::send(int take, const Ask& ask, Breakers& out) {
               .distance = ask.distance, .wave = ask.wave, .event = ask.event});
 }
 
-// A rested take of this strength from one of the shores, by their weights. Then the strengths beside it, then another shore.
-std::optional<int> Director::choose(std::initializer_list<std::pair<Shore, float>> shores, int strength, bool spare) {
+// A rested take of this strength from one of the shores, by their weights. Then the strengths beside it, then what else will do.
+std::optional<int> Director::choose(std::initializer_list<std::pair<Shore, float>> shores, int strength, Else otherwise) {
     std::array<std::pair<float, Shore>, 4> order;
     std::size_t count = 0;
     for (const auto& [shore, weight] : shores) order[count++] = {-std::log(std::max(random(), 1e-6f)) / std::max(weight, 1e-3f), shore};
     std::sort(order.begin(), order.begin() + std::ptrdiff_t(count));
+    const auto ask = [&](Shore shore, int s) -> std::optional<int> {
+        if (s < 1 || s > 5) return std::nullopt;
+        const auto from = cell(shore, s);
+        const bool sand = otherwise == Else::Sand;
+        return m_near.pick(sand ? from & kSoft : from, m_now, random(), {&m_tails, &m_bed}, sand);
+    };
     for (std::size_t k = 0; k < count; ++k)
-        for (const int step : {0, -1, 1}) {
-            const int s = strength + step;
-            if (s < 1 || s > 5) continue;
-            if (const auto take = m_near.pick(cell(order[k].second, s), m_now, random(), &m_bed)) return take;
-        }
-    if (!spare)
+        for (const int step : {0, -1, 1})
+            if (const auto take = ask(order[k].second, strength + step)) return take;
+    if (otherwise == Else::Any)
         for (const int step : {0, -1, 1, -2, 2})
             for (const auto shore : {Shore::Rock, Shore::Cove, Shore::Sea, Shore::Beach})
-                if (strength + step >= 1 && strength + step <= 5)
-                    if (const auto take = m_near.pick(cell(shore, strength + step), m_now, random(), &m_bed)) return take;
+                if (const auto take = ask(shore, strength + step)) return take;
+    if (otherwise == Else::Sand)
+        for (const auto shore : {Shore::Beach, Shore::Sea, Shore::Cove})
+            for (const int step : {0, -1, 1, -2, 2})
+                if (const auto take = ask(shore, strength + step)) return take;
+    ++counts.missing;
+    return std::nullopt;
+}
+
+// The same for the end of a take, for water that runs up the sand and back. All strengths from 3 on have one that is long enough.
+std::optional<int> Director::tail(float beach) {
+    for (const auto shore : random() < beach ? std::array{Shore::Beach, Shore::Cove} : std::array{Shore::Cove, Shore::Beach}) {
+        Deck::Choice from;
+        for (std::size_t k = 0; k < takes.size(); ++k)
+            if (takes[k].shore == shore && takes[k].strength >= 3 && kSoft.has(k)) from.add(k);
+        if (const auto take = m_tails.pick(from, m_now, random(), {&m_near, &m_bed}, true)) return take;
+    }
     ++counts.missing;
     return std::nullopt;
 }
@@ -174,6 +212,7 @@ std::optional<int> Director::choose(std::initializer_list<std::pair<Shore, float
 void Director::strike(const Hit& hit, Breakers& out) {
     const float distance = glm::distance(hit.at, m_eye);
     if (distance >= kNone) return;
+    const auto shade = m_hills.between(hit.at);
     // One crest along a stretch is one wave to the ear.
     Event* event = nullptr;
     for (auto e = m_events.rbegin(); e != m_events.rend() && !event; ++e)
@@ -185,35 +224,35 @@ void Director::strike(const Hit& hit, Breakers& out) {
     event->volume += hit.volume;
     event->speed = std::max(event->speed, hit.speed);
     event->wave = std::max(event->wave, hit.wave);
-    const float level = std::min(levelOf(decibels(event->volume * event->speed * event->speed), distance) - hit.softer, kCeiling);
+    const float level = std::min(levelOf(decibels(event->volume * event->speed * event->speed), distance) - hit.softer, kCeiling) - shade.loss;
     event->level = std::max(event->level, level);
-    m_recent.push_back({m_now, level, hit.at});
+    if (level > kFaint) m_recent.push_back({m_now, level, hit.at, shade.low});
 
     // Does it stand out of what still sounds? A wave that runs along the shore is heard again where it has grown.
     const float sounds = m_sounds - kFades * float(m_now - m_since);
     if (level < sounds + kStands || level < event->heard + 2.f || m_now - event->last < .1) return;
-    event->at = hit.at, event->distance = distance, event->last = m_now, event->heard = level;
+    event->at = hit.at, event->distance = distance, event->last = m_now, event->heard = level, event->low = shade.low;
     m_sounds = std::max(level, sounds), m_since = m_now;
     counts.loudest = level;
 
     std::size_t below = 0;
     for (const auto& [time, other] : m_levels) below += other < level;
     const bool full = !event->full && (float(below) + .5f) / (float(m_levels.size()) + 1.f) >= kFull;
-    const bool sand = hit.kind == Kind::Spilling || hit.kind == Kind::Plunging;
+    const bool sand = sandy(hit.kind);
     const double moment = m_now + double(distance / m_speed);
     const float s = strengthOf(hit.wave), tilt = random(-4.5f, 4.5f);
     const int lower = std::min(int(s), 4);
     const float above = s - float(lower);
     const auto take = [&](int strength) -> std::optional<int> {
         switch (hit.kind) {
-        case Kind::Spilling: return choose({{Shore::Beach, 1.f}}, std::min(strength, 4), false);
-        case Kind::Plunging: return choose({{Shore::Beach, .7f}, {Shore::Cove, .15f}, {Shore::Sea, .15f}}, strength, false);
-        case Kind::Rubble: return choose({{Shore::Rock, .5f}, {Shore::Cove, .25f}, {Shore::Beach, .15f}, {Shore::Sea, .1f}}, strength, false);
+        case Kind::Spilling: return choose({{Shore::Beach, .62f}, {Shore::Cove, .16f}, {Shore::Sea, .22f}}, std::min(strength, 4), Else::Sand);
+        case Kind::Plunging: return choose({{Shore::Beach, .62f}, {Shore::Cove, .19f}, {Shore::Sea, .19f}}, strength, Else::Sand);
+        case Kind::Rubble: return choose({{Shore::Rock, .5f}, {Shore::Cove, .25f}, {Shore::Beach, .15f}, {Shore::Sea, .1f}}, strength, Else::Any);
         case Kind::Wall:
             if (random() < .6f)
-                if (const auto slap = m_near.pick(slaps(strength), m_now, random(), &m_bed)) return slap;
-            return choose({{Shore::Rock, 1.f}}, strength, false);
-        default: return choose({{Shore::Rock, .5f}, {Shore::Sea, .25f}, {Shore::Cove, .15f}, {Shore::Beach, .1f}}, strength, false);
+                if (const auto slap = m_near.pick(slaps(strength), m_now, random(), {&m_tails, &m_bed})) return slap;
+            return choose({{Shore::Rock, 1.f}}, strength, Else::Any);
+        default: return choose({{Shore::Rock, .5f}, {Shore::Sea, .25f}, {Shore::Cove, .15f}, {Shore::Beach, .1f}}, strength, Else::Any);
         }
     };
     const auto play = [&](int chosen, float gain) {
@@ -226,7 +265,7 @@ void Director::strike(const Hit& hit, Breakers& out) {
         if (hit.kind == Kind::Spilling) lead = std::min(lead, .15f + distance / m_speed), ask.in = .25f;
         ask.from = ask.mark - lead * ask.rate;
         ask.at = moment;
-        if (hit.kind == Kind::Gully) ask.low = 2000;
+        ask.low = std::min(hit.kind == Kind::Gully ? 2000.f : 20000.f, shade.low);
         send(chosen, ask, out);
     };
     if (on[std::size_t(Layer::Strike)]) {
@@ -251,11 +290,11 @@ void Director::strike(const Hit& hit, Breakers& out) {
     ++counts.full;
     // A wave that falls over traps air, and that is its weight. A ripple has none.
     if (on[std::size_t(Layer::Body)] && random() < .8f && hit.wave > (sand ? .6f : .9f))
-        if (const auto deep = choose({{Shore::Sea, 1.f}}, std::clamp(int(std::lround(s)), 3, 5), true)) {
+        if (const auto deep = choose({{Shore::Sea, 1.f}}, std::clamp(int(std::lround(s)), 3, 5), Else::Nothing)) {
             const float mark = .001f * float(takes[std::size_t(*deep)].contact);
             const float more = hit.kind == Kind::Gully ? 4.f : hit.kind == Kind::Wall ? 3.f : hit.kind == Kind::Spilling ? -3.f : 0.f;
             send(*deep, {.layer = Layer::Body, .kind = hit.kind, .at = moment - .05, .mark = mark, .from = std::max(mark - .08f, 0.f), .level = level - 6.f + more + random(-4, 3),
-                         .rate = hit.kind == Kind::Gully ? random(.56f, .64f) : random(.66f, .85f), .in = .03f, .low = 500, .lean = random(-.2f, .2f), .place = hit.at,
+                         .rate = hit.kind == Kind::Gully ? random(.56f, .64f) : random(.66f, .85f), .in = .03f, .low = std::min(500.f, shade.low), .lean = random(-.2f, .2f), .place = hit.at,
                          .distance = distance, .wave = hit.wave, .event = event->id}, out);
         }
 }
@@ -266,17 +305,17 @@ void Director::finish(Event& event, Breakers& out) {
     if (!event.full) return;
     const double moment = event.last + double(event.distance / m_speed);
     const float s = strengthOf(event.wave);
-    const bool sand = event.kind == Kind::Spilling || event.kind == Kind::Plunging, wall = event.kind == Kind::Wall;
+    const bool sand = sandy(event.kind), wall = event.kind == Kind::Wall;
     const float base = std::min(event.level, event.heard + 2.f);
-    Ask ask{.kind = event.kind, .at = 0, .place = event.at, .distance = event.distance, .wave = event.wave, .event = event.id};
+    Ask ask{.kind = event.kind, .at = 0, .low = event.low, .place = event.at, .distance = event.distance, .wave = event.wave, .event = event.id};
     if (on[std::size_t(Layer::Fall)] && !sand && event.speed > 3.5f)
         for (int j = 0; j < (event.speed < 10 ? 1 : 2); ++j) {
             if (random() < .3f) continue; // no two waves are built alike
             // Thrown at .77 of the fastest water, as BowFan and SlamFlight have it. Most of it goes lower.
             const float share = .42f + .3f * float(j), flight = 1.54f * share * event.speed / 9.81f * random(.75f, 1.25f);
             const int strength = wall ? 1 + int(random() < .5f) : std::clamp(int(std::lround(s)) - 1, 1, 4);
-            const auto take = wall ? choose({{strength == 2 ? Shore::Cove : Shore::Rock, 1.f}}, strength, true)
-                                   : choose({{Shore::Rock, .5f}, {Shore::Cove, .5f}}, strength, true);
+            const auto take = wall ? choose({{strength == 2 ? Shore::Cove : Shore::Rock, 1.f}}, strength, Else::Nothing)
+                                   : choose({{Shore::Rock, .5f}, {Shore::Cove, .5f}}, strength, Else::Nothing);
             if (!take) continue;
             const auto& t = takes[std::size_t(*take)];
             ask.layer = Layer::Fall;
@@ -291,10 +330,9 @@ void Director::finish(Event& event, Breakers& out) {
     double at = moment + .5 + .4 * std::sqrt(event.wave);
     for (int j = 0, tails = int(random(0, 2.99f)); j < tails; ++j) {
         const int strength = (event.wave > 1 ? 4 : 3) + int(random() < .5f);
-        const auto take = event.kind == Kind::Plunging   ? choose({{Shore::Beach, .7f}, {Shore::Cove, .3f}}, 4 + int(random() < .6f), true)
-                          : event.kind == Kind::Spilling ? choose({{Shore::Beach, 1.f}}, 4 + int(random() < .4f), true)
-                          : event.kind == Kind::Rubble   ? choose({{Shore::Cove, .65f}, {Shore::Rock, .35f}}, 3 + int(random() < .5f), true)
-                                                         : choose({{Shore::Rock, .45f}, {Shore::Cove, .35f}, {Shore::Beach, .2f}}, strength, true);
+        const auto take = sand                         ? tail(event.kind == Kind::Plunging ? .7f : .85f)
+                          : event.kind == Kind::Rubble ? choose({{Shore::Cove, .65f}, {Shore::Rock, .35f}}, 3 + int(random() < .5f), Else::Nothing)
+                                                       : choose({{Shore::Rock, .45f}, {Shore::Cove, .35f}, {Shore::Beach, .2f}}, strength, Else::Nothing);
         if (!take) continue;
         const auto& t = takes[std::size_t(*take)];
         const float length = .001f * float(t.length);
@@ -310,19 +348,21 @@ void Director::finish(Event& event, Breakers& out) {
     }
 }
 
-// The next take of a chain. They lie over one another and never come round.
-void Director::grain(int chain, double& next, float level, glm::vec3 place, Breakers& out) {
-    const auto take = m_bed.pick(kMurmur, m_now, random(), &m_near);
+// The next take of a chain. They lie over one another and come round in no order: many takes, few of them at a time, and
+// chance among all that have rested.
+void Director::grain(int chain, double& next, float level, glm::vec3 place, float low, Breakers& out) {
+    const auto take = m_bed.pick(kMurmur, m_now, random(), {&m_near, &m_tails}, true);
     if (!take) {
         next = m_now + .3;
         ++counts.missing;
         return;
     }
     const auto& t = takes[std::size_t(*take)];
-    Ask ask{.layer = chain ? Layer::Far : Layer::Near, .at = m_now, .level = level + random(-2, 2), .rate = random(.62f, .9f), .in = .45f, .out = .6f, .low = 2500,
-            .lean = random(-.2f, .2f), .air = chain ? m_air : 1.f, .place = place, .distance = glm::distance(place, m_eye), .bed = true};
-    ask.from = ask.mark = std::max(.001f * float(t.contact) - .5f, 0.f);
-    next = m_now + double((.001f * float(t.length) - ask.from) / ask.rate * random(.38f, .6f));
+    Ask ask{.layer = chain ? Layer::Far : Layer::Near, .at = m_now, .level = level + random(-1.5f, 1.5f), .rate = random(.52f, .84f), .in = random(.35f, .6f), .out = .7f, .low = std::min(random(1800, 2800), low),
+            .tilt = random(-2, 2), .lean = random(-.2f, .2f), .air = chain ? m_air : 1.f, .place = place, .distance = glm::distance(place, m_eye)};
+    ask.from = ask.mark = std::max(.001f * float(t.contact) - random(.15f, .6f), 0.f);
+    // Near by the single waves lie over it, so there it may be thinner.
+    next = m_now + double((.001f * float(t.length) - ask.from) / ask.rate * (chain ? random(.4f, .66f) : random(.6f, .9f)));
     ++counts.grains;
     send(*take, ask, out);
 }
@@ -335,7 +375,7 @@ void Director::murmur(const Scene& scene, float dt, Breakers& out) {
         const auto middle = levels.begin() + std::ptrdiff_t(levels.size() / 2);
         std::ranges::nth_element(levels, middle);
         const auto& there = m_recent[std::min(m_recent.size() - 1, std::size_t(random() * float(m_recent.size())))];
-        grain(0, m_chains[0], *middle, there.at, out);
+        grain(0, m_chains[0], *middle, there.at, there.low, out);
     }
 
     // The blows out there are only the hardest ones, for the engine counts no more than a few a second. They say how the
@@ -343,11 +383,13 @@ void Director::murmur(const Scene& scene, float dt, Breakers& out) {
     float struck = 0;
     for (const auto& blow : scene.surf->blows()) {
         const float n = single(blow.distance);
-        struck += (1.f - n * n) * blow.volume * blow.speed * blow.speed / std::max(blow.distance * blow.distance, 100.f);
+        if (n >= 1 || blow.distance > kGone) continue;
+        struck += through(m_hills.about(blow.position).loss) * (1.f - n * n) * blow.volume * blow.speed * blow.speed / std::max(blow.distance * blow.distance, 100.f);
     }
     if (dt > 0) {
         m_lately += struck / 2.f - m_lately * (1.f - std::exp(-dt / 2.f));
         m_mean += struck / 30.f - m_mean * (1.f - std::exp(-dt / 30.f));
+        m_listened += dt;
     }
     if (m_now - m_surveyed > .25) {
         m_surveyed = m_now;
@@ -356,20 +398,27 @@ void Director::murmur(const Scene& scene, float dt, Breakers& out) {
         const auto add = [&](glm::vec3 at, float length, float wave, float share) {
             const float breaks = glm::smoothstep(.4f * kBreaks, 1.3f * kBreaks, wave); // what only laps is not heard from there
             if (breaks <= 0) return;
-            const float d = glm::distance(at, m_eye), n = single(d), ends = 1.f - glm::smoothstep(450.f, 620.f, d);
-            const float e = breaks * (1.f - n * n) * ends * share * length * std::pow(wave, 2.5f) / std::max(d * d, 100.f);
-            if (e > 0) m_sources.push_back({at, e}), energy += e;
+            const float d = glm::distance(at, m_eye), n = single(d), ends = 1.f - glm::smoothstep(450.f, kGone, d);
+            float e = breaks * (1.f - n * n) * ends * share * length * std::pow(wave, 2.5f) / std::max(d * d, 100.f);
+            if (e <= 0) return;
+            const auto shade = m_hills.about(at);
+            e *= through(shade.loss);
+            m_sources.push_back({at, e, shade.low}), energy += e;
         };
         for (const auto& p : scene.surf->places()) add(p.position, p.length, p.wave, p.steep);
-        m_beaches.each([&](const Stretch& s) {
+        m_beaches.each([&](Stretch& s) {
             const float index = s.slope / std::sqrt(std::max(s.wave, .05f) / m_length);
-            const auto p = s.breaks();
-            add({p.x, scene.surf->desc().level, p.y}, s.length, s.wave, s.flat * std::pow(10.f, .1f / kLaw * (kSand - kSpills * (1.f - glm::smoothstep(.3f, .5f, index)))));
+            const glm::vec3 at(s.breaks().x, scene.surf->desc().level, s.breaks().y);
+            // A cove follows its own beach, and not the higher waves on the other side of the hill.
+            s.open = s.wave > .03f && glm::distance(at, m_eye) < Beaches::kNear ? std::pow(10.f, -.1f * m_hills.about(at).loss) : 1.f;
+            add(at, s.length, s.wave, s.flat * through(kSpills * (1.f - glm::smoothstep(.3f, .5f, index)) - kSand));
         });
         m_far = energy > 0 ? kFar + kLaw * (decibels(energy) + 8.f) + 2.f * scene.night : -99.f;
     }
     m_air = 1.f + .25f * scene.night;
-    const float swing = m_mean > 0 ? std::clamp(.5f * decibels(m_lately / m_mean), -4.5f, 4.f) : 0.f;
+    // At a new place the long mean takes half a minute to fill. Without its share so far every place began 4 dB too loud.
+    const float filled = (1.f - std::exp(-m_listened / 30.f)) / std::max(1.f - std::exp(-m_listened / 2.f), 1e-6f);
+    const float swing = m_mean > 0 ? std::clamp(.5f * decibels(m_lately / m_mean * filled), -4.5f, 4.f) : 0.f;
     counts.murmur = m_far > -98 ? m_far + swing : -99.f;
     if (m_sources.empty() || m_far < -75 || !on[std::size_t(Layer::Far)]) return;
     for (int chain = 1; chain < int(m_chains.size()); ++chain) {
@@ -382,7 +431,7 @@ void Director::murmur(const Scene& scene, float dt, Breakers& out) {
         float at = random() * total;
         std::size_t k = 0;
         while (k + 1 < m_sources.size() && (at -= m_sources[k].energy) > 0) ++k;
-        grain(chain, next, counts.murmur, m_sources[k].at, out);
+        grain(chain, next, counts.murmur, m_sources[k].at, m_sources[k].low, out);
     }
 }
 
@@ -427,8 +476,11 @@ void Director::laps(const Scene& scene, Breakers& out) {
                 l.falling = false, l.high = h;
                 // A long swell lifts the water everywhere at once. Each place takes its own time to answer.
                 l.due = m_now + double(random(0, 2.2f));
-                const float d = glm::distance(glm::vec3(l.at.x, level, l.at.y), m_eye);
-                l.level = -41.f + 6.f * std::log2(l.wave / .2f) + 2.f * decibels(falloff(d)) + 2.f * decibels(1.f - glm::smoothstep(.25f, kBreaks, l.wave)) + random(-4, 1);
+                const glm::vec3 at(l.at.x, level, l.at.y);
+                const float d = glm::distance(at, m_eye);
+                const auto shade = m_hills.between(at);
+                l.dull = shade.low;
+                l.level = -41.f - shade.loss + 6.f * std::log2(l.wave / .2f) + 2.f * decibels(falloff(d)) + 2.f * decibels(1.f - glm::smoothstep(.25f, kBreaks, l.wave)) + random(-4, 1);
             }
         } else {
             l.high = std::max(l.high, h);
@@ -443,33 +495,43 @@ void Director::laps(const Scene& scene, Breakers& out) {
     if (l.level < m_sounds - kFades * float(m_now - m_since) - 12.f) return;
     const float d = glm::distance(glm::vec3(l.at.x, level, l.at.y), m_eye);
     const int strength = l.wave > .12f ? 1 + int(random() < .5f) : 1;
-    const auto take = l.sand ? choose({{Shore::Beach, .6f}, {Shore::Cove, .4f}}, strength, true)
-                             : choose({{Shore::Rock, .4f}, {Shore::Cove, .45f}, {Shore::Beach, .15f}}, strength, true);
+    const auto take = l.sand ? choose({{Shore::Beach, .6f}, {Shore::Cove, .4f}}, strength, Else::Nothing)
+                             : choose({{Shore::Rock, .4f}, {Shore::Cove, .45f}, {Shore::Beach, .15f}}, strength, Else::Nothing);
     if (!take) return;
     const float mark = .001f * float(takes[std::size_t(*take)].contact), lead = std::min(mark, d / m_speed + .25f);
     send(*take, {.layer = Layer::Lap, .kind = l.sand ? Kind::Spilling : Kind::Rock, .at = m_now + double(d / m_speed), .mark = mark, .from = mark - lead, .level = l.level,
-                 .rate = random(.85f, 1.2f), .in = .05f, .tilt = random(-2, 2), .lean = random(-.15f, .15f), .place = {l.at.x, level, l.at.y}, .distance = d, .wave = l.wave}, out);
+                 .rate = random(.85f, 1.2f), .in = .05f, .low = l.dull, .tilt = random(-2, 2), .lean = random(-.15f, .15f), .place = {l.at.x, level, l.at.y}, .distance = d, .wave = l.wave}, out);
     ++counts.laps;
     m_last = l.at;
     m_lapped = m_now + double(random(.4f, 1.9f)); // not one after the other
 }
 
-// The water that a breaker leaves runs up the sand and back. The picture has its moments, and they are so regular that one in
-// four is left out.
-void Director::washes(Breakers& out) {
+// The water that a breaker leaves runs up the sand and back. Those at the feet are heard nearly all. Farther along the beach
+// one hears ever fewer of them alone: the picture has its moments, and they are so regular that they would beat.
+void Director::washes(float level, Breakers& out) {
     if (!on[std::size_t(Layer::Wash)]) return;
+    struct Near {
+        glm::vec3 at;
+        float distance, wave, height;
+    };
+    std::vector<Near> near;
     for (const auto& wash : m_beaches.washes()) {
-        const glm::vec3 at(wash.at.x, 0, wash.at.y);
-        const float d = glm::distance(at, glm::vec3(m_eye.x, 0, m_eye.z)), h = wash.wave * wash.height;
-        if (d > 70 || h < .12f || random() < .25f) continue;
-        const float level = levelOf(decibels(.3f * h * h * 12.f * 2.f * 9.81f * h), d) - 11.f + random(-3, 2);
-        if (level < m_sounds - kFades * float(m_now - m_since) - 14.f) continue;
-        const auto take = choose({{Shore::Beach, 1.f}}, 4 + int(random() < .6f), true);
+        const glm::vec3 at(wash.at.x, level, wash.at.y);
+        const float d = glm::distance(at, m_eye), h = wash.wave * wash.height;
+        if (d < kWashes && h >= .12f) near.push_back({at, d, wash.wave, h});
+    }
+    std::ranges::sort(near, {}, &Near::distance); // the nearest choose first
+    for (const auto& [at, d, wave, h] : near) {
+        ++counts.drawn;
+        if (random() < glm::mix(.08f, .6f, glm::smoothstep(18.f, 50.f, d))) continue;
+        const auto shade = m_hills.between(at);
+        const float loud = levelOf(decibels(.3f * h * h * 12.f * 2.f * 9.81f * h), d) - 11.f + random(-3, 2) - 9.f * glm::smoothstep(.6f * kWashes, kWashes, d) - shade.loss;
+        if (loud < m_sounds - kFades * float(m_now - m_since) - 14.f) continue;
+        const auto take = tail(.75f);
         if (!take) continue;
-        const auto& t = takes[std::size_t(*take)];
-        const float from = .001f * float(t.contact) + .05f;
-        send(*take, {.layer = Layer::Wash, .kind = Kind::Spilling, .at = m_now + double(d / m_speed) + double(random(0, .3f)), .mark = from, .from = from, .level = level, .rate = random(.75f, 1.05f),
-                     .in = .35f, .out = .6f, .tilt = random(0, 3), .lean = random(-.3f, .3f), .place = {wash.at.x, m_eye.y - 1.5f, wash.at.y}, .distance = d, .wave = wash.wave}, out);
+        const float from = .001f * float(takes[std::size_t(*take)].contact) + random(.03f, .2f);
+        send(*take, {.layer = Layer::Wash, .kind = Kind::Spilling, .at = m_now + double(d / m_speed) + double(random(0, .3f)), .mark = from, .from = from, .level = loud, .rate = random(.75f, 1.05f),
+                     .in = .35f, .out = .6f, .low = shade.low, .tilt = random(0, 3), .lean = random(-.3f, .3f), .place = at, .distance = d, .wave = wave}, out);
         ++counts.washes;
     }
 }
@@ -486,9 +548,10 @@ void Director::update(const Scene& scene, Breakers& out) {
         // The eye is somewhere else. Levels at the ear mean nothing there any more.
         out.cut();
         m_events.clear(), m_levels.clear(), m_recent.clear(), m_lappers.clear();
-        m_chains.fill(0), m_sounds = -99, m_lately = m_mean = 0, m_surveyed = m_found = -1e9;
+        m_chains.fill(0), m_sounds = -99, m_lately = m_mean = m_listened = 0, m_surveyed = m_found = -1e9;
     }
     m_eye = scene.eye;
+    m_hills.listen(scene.surf->desc().depth, scene.surf->desc().level, m_eye);
     const float under = 1.f - glm::smoothstep(-.25f, .05f, scene.height);
     m_speed = under > .5f ? 1480.f : 343.f;
     glm::vec3 right = glm::cross(scene.forward, scene.up);
@@ -522,7 +585,7 @@ void Director::update(const Scene& scene, Breakers& out) {
         m_levels.push_back({m_events.front().first, m_events.front().level});
         m_events.pop_front();
     }
-    washes(out);
+    washes(scene.surf->desc().level, out);
     laps(scene, out);
     murmur(scene, dt, out);
 }
@@ -583,6 +646,7 @@ std::optional<double> SurfSound::value(std::string_view name) const {
     if (name == "surf_full") return counts.full;
     if (name == "surf_laps") return counts.laps;
     if (name == "surf_washes") return counts.washes;
+    if (name == "surf_drawn") return counts.drawn;
     if (name == "surf_grains") return counts.grains;
     if (name == "surf_plays") return counts.plays;
     if (name == "surf_repeats") return counts.repeats;

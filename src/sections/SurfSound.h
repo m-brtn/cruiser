@@ -6,6 +6,7 @@
 //
 // Who wants to change the mix finds it here: levels and laws in the .cpp, the takes in SurfTakes.h, the way from a take
 // to the ear in SurfMix.h. Levels are LUFS of the loudest 400 ms at the ear.
+#include "SurfLand.h"
 #include "SurfMix.h"
 #include "SurfSand.h"
 
@@ -28,6 +29,7 @@ inline constexpr std::array<const char*, std::size_t(Layer::Count)> kLayers{"str
 // What a shore is to the ear.
 enum class Kind : std::uint8_t { Spilling, Plunging, Rubble, Rock, Gully, Wall, Count };
 inline constexpr std::array<const char*, std::size_t(Kind::Count)> kKinds{"spilling", "plunging", "rubble", "rock", "gully", "wall"};
+inline bool sandy(Kind kind) { return kind == Kind::Spilling || kind == Kind::Plunging; }
 
 // A take that was sent on its way, for tests and for a look at the mix.
 struct Played {
@@ -48,12 +50,14 @@ public:
     static constexpr double kApart = 4; // s between a take in one deck and the same one in the other
     struct Choice {
         std::uint64_t takes[2]{}; // a bit for each
+        Choice operator&(const Choice& o) const { return {{takes[0] & o.takes[0], takes[1] & o.takes[1]}}; }
         void add(std::size_t k) { takes[k / 64] |= std::uint64_t(1) << (k % 64); }
         bool has(std::size_t k) const { return takes[k / 64] >> (k % 64) & 1; }
     };
-    // By chance among the half of the rested ones that has waited longest. Nothing if none is rested. The other deck
-    // plays at the same place, so what it has just used is left out.
-    std::optional<int> pick(const Choice& from, double now, float chance, const Deck* other = nullptr);
+    // By chance among the rested ones, or only among the half of them that has waited longest: that spreads a few takes
+    // evenly, but where nearly all of them are resting it would bring them round in one and the same order. Nothing if
+    // none is rested. The other decks play at the same place, so what they have just used is left out.
+    std::optional<int> pick(const Choice& from, double now, float chance, std::initializer_list<const Deck*> others = {}, bool any = false) const;
     bool rested(int take, double now) const;
     bool fresh(int take, double now) const;
     void played(int take, double now, double starts);
@@ -71,7 +75,7 @@ private:
 
 // Everything that the director asks in a frame.
 struct Scene {
-    const quench::water::Surf* surf = nullptr;
+    const quench::water::Surf* surf = nullptr; // and its depths, which also say what land lies between a wave and the ear
     const quench::water::Waves* waves = nullptr;
     const quench::water::Surface* surface = nullptr; // with its lee
     glm::vec3 eye{0}, forward{0, 0, -1}, up{0, 1, 0};
@@ -92,6 +96,7 @@ public:
     std::array<bool, std::size_t(Layer::Count)> on{true, true, true, true, true, true, true, true};
     struct Counts {
         int events = 0, full = 0, laps = 0, washes = 0, grains = 0, plays = 0;
+        int drawn = 0;    // washes of the picture that were near and high enough to be heard, played or not
         int repeats = 0;  // takes that came again before they had rested
         int missing = 0;  // layers that were left out because nothing was rested
         float late = 0;   // the latest strike so far (s)
@@ -107,6 +112,7 @@ private:
         glm::vec3 at{0};
         float distance = 0, speed = 0, volume = 0, wave = 0, level = -99;
         float heard = -99; // of its loudest strike with a voice
+        float low = 20000; // Hz: what the land on the way leaves of it
         Kind kind{};
         bool full = false, settled = false;
     };
@@ -114,6 +120,7 @@ private:
         double time;
         float level;
         glm::vec3 at;
+        float low;
     };
     struct Hit {
         glm::vec3 at;
@@ -123,7 +130,7 @@ private:
     };
     struct Source { // of the murmur
         glm::vec3 at;
-        float energy;
+        float energy, low;
     };
     struct Lapper {
         glm::vec2 at{0}, before{0};
@@ -132,7 +139,7 @@ private:
         quench::water::BandShares left{};
         bool falling = false, seen = false;
         double due = 1e9; // when it laps, and how loud
-        float level = -99;
+        float level = -99, dull = 20000; // Hz
     };
 
     float random(); // 0..1
@@ -141,10 +148,10 @@ private:
     Kind kindAt(const quench::water::Surf& surf, const quench::water::SurfBlow& blow) const;
     void strike(const Hit& hit, Breakers& out);
     void finish(Event& event, Breakers& out);
-    void grain(int chain, double& next, float level, glm::vec3 place, Breakers& out);
+    void grain(int chain, double& next, float level, glm::vec3 place, float low, Breakers& out);
     void murmur(const Scene& scene, float dt, Breakers& out);
     void laps(const Scene& scene, Breakers& out);
-    void washes(Breakers& out);
+    void washes(float level, Breakers& out);
     struct Ask {
         Layer layer;
         Kind kind;
@@ -156,14 +163,21 @@ private:
         glm::vec3 place{0};
         float distance = 0, wave = 0;
         int event = 0;
-        bool bed = false;
     };
     void send(int take, const Ask& ask, Breakers& out);
-    std::optional<int> choose(std::initializer_list<std::pair<Shore, float>> shores, int strength, bool spare);
+    // What plays if nothing of the mix is rested: nothing, any shore, or only what is soft enough for sand.
+    enum class Else : std::uint8_t { Nothing, Any, Sand };
+    std::optional<int> choose(std::initializer_list<std::pair<Shore, float>> shores, int strength, Else otherwise);
+    std::optional<int> tail(float beach); // and the rest of them from a cove
+    static bool beds(Layer layer) { return layer == Layer::Near || layer == Layer::Far; }
+    static bool tails(const Ask& ask) { return ask.layer == Layer::Wash || (ask.layer == Layer::Runoff && sandy(ask.kind)); }
 
     std::uint32_t m_seed;
     Beaches m_beaches;
-    Deck m_near, m_bed; // the murmur is so dull and slow that it does not count as the same take
+    Hills m_hills;
+    // The blow of a take, its end on the sand and its place in the murmur are three sounds. Each has a deck, and a moment lies
+    // between them.
+    Deck m_near, m_tails, m_bed;
     std::deque<Event> m_events;
     std::deque<std::pair<double, float>> m_levels; // of the events of the last minute
     std::deque<std::pair<int, int>> m_pairs;       // the last takes that were heard together
@@ -180,6 +194,7 @@ private:
     double m_since = 0;   // ... and when that was
     float m_far = -99, m_air = 1, m_speed = 343;
     float m_lately = 0, m_mean = 0; // energy of the blows out there over two seconds and over half a minute
+    float m_listened = 0;           // s at this place
     float m_length = 60; // m, of the waves that arrive
     int m_ids = 0;
     glm::vec2 m_last{1e9f}; // the last place that lapped

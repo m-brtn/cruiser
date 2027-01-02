@@ -184,7 +184,7 @@ void Beaches::update(const water::SurfDesc& coast, const water::Waves& waves, co
         for (auto& tile : m_tiles)
             for (auto& s : tile.stretches) {
                 const float d = glm::length(glm::vec3(s.breaks().x - here.x, eye.y - coast.level, s.breaks().y - here.y));
-                if (d < kNear && s.wave > .03f) near.push_back({s.flat * s.length * std::pow(s.wave, 2.5f) / std::max(d * d, 100.f), &s});
+                if (d < kNear && s.wave > .03f) near.push_back({s.open * s.flat * s.length * std::pow(s.wave, 2.5f) / std::max(d * d, 100.f), &s});
             }
         const auto count = std::min(near.size(), kActive);
         std::ranges::partial_sort(near, near.begin() + std::ptrdiff_t(count), std::greater{}, &std::pair<float, Stretch*>::first);

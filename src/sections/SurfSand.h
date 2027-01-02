@@ -25,6 +25,7 @@ struct Stretch {
     float far = 12;    // m from the waterline to that place ...
     float deep = 1;    // ... and its depth
     float slope = .05f; // up to there
+    float open = 1;     // 0..1: what the land on the way leaves of its energy at the ear
     double shared = -1e9;
     quench::water::BandShares left{};
 
@@ -66,6 +67,10 @@ public:
     template <class Visit> void each(Visit&& visit) const {
         for (const auto& tile : m_tiles)
             for (const auto& s : tile.stretches) visit(s);
+    }
+    template <class Visit> void each(Visit&& visit) {
+        for (auto& tile : m_tiles)
+            for (auto& s : tile.stretches) visit(s);
     }
     bool settled() const { return m_settled; }
     int asked() const { return m_asked; } // questions about the ground in the last update
