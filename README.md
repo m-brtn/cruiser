@@ -1194,7 +1194,7 @@ Two more drive a boat [into the quays](scenarios/isles_port_contacts.txt) and [m
 
 Every large ship of the bay is a vessel of her own, also the two at anchor off the yard. [Ships](src/sections/Ships.h) holds them. A ship
 has a place, a heading, a speed and a state: at sea, in port or at anchor. Her model, lamps, contact boxes, echo, radar contact, chart
-outline, name and lines all follow from her pose of the frame. None of them sails yet.
+outline, name and lines all follow from her pose of the frame. Their movement is scripted for checks. They have no scheduled service yet.
 
 Her models and [ships.txt](assets_src/ships/ships.txt) come from Saltwind's packs:
 
@@ -1205,6 +1205,20 @@ python3 -B tools/assets/import_ships.py ../saltmarsh/Library/packs/bay-traffic -
 
 The second line takes any number of packs into a folder of its own. Configure with `-DCRUISER_SHIPS=<trial>` to see them in the game. Sisters
 share their hull and their maps. After a change of a hull, a lamp or a finish of a saloon bake her [light field](tools/assets/traffic_irradiance.py) again.
+
+At the passenger pier either **Hesperine** or **Marisande** lies alongside. The two 270 m liners share
+[the upper decks](devlog/2027-01-02-liner.md), including 426 furnished balconies, three pools and the bar on the open deck.
+Look through the bridge windows for the radar, wheel and engine orders. The arrays coast to a stop alongside.
+A four-panel roof closes over the middle pool in rain or at sea. After twelve dry seconds at rest it starts to open again.
+
+Both liners share the lighting of the observation lounge, wheelhouse, pantry and pool bar. After importing the finished
+[Saltwind pack](https://github.com/m-brtn/saltmarsh/blob/main/docs/port/ship-liner.md), bake these rooms together.
+The second command checks all six traffic fields, including those of the ferry and the excursion boat.
+
+```sh
+uv run --python 3.12 --with embreex --with numpy --with pillow python -B tools/assets/traffic_irradiance.py --ship ship-hesperine
+uv run --python 3.12 --with embreex --with numpy --with pillow python -B tools/assets/traffic_irradiance.py --check
+```
 
 The plan of the port, by Saltwind's `Library/port_place_ships.py`, says which kind of ship fits a berth, where the faces are and how deep the water is. [ShipBerths](src/sections/ShipBerths.h) puts a ship there by
 her own length and beam. Rows between `call <berth>` and `call -` are there as long as she is: cars, gangways, hatch covers. Rows after `call !<berth>`
@@ -1228,7 +1242,9 @@ For scenarios: `set ships all`, `none`, or berths with commas, where `liner=ship
 lamps and gear of all ships at the berths, `<ship>=sea` those of one. `set ship_speed <ship>=4` casts her off and lets her run straight ahead at four knots: the proof
 that she is no part of the quay. Scenarios read `ships_present`, `ships_written`, `ships_lights`, `ships_clearance` and `ship_<id>_lod`, `_roll`, `_lines`, `_steepest` and more.
 
-Run `ctest --preset release -R '^(ships|port_site|isles_traffic|isles_port_ships|isles_ship_contacts)$'`. The last two need a plan with berths for ships.
+Run `ctest --preset release -R '^(ships|port_site|isles_traffic|isles_port_ships|isles_ship_contacts|isles_liner_decks)$'` with the full port installed.
+[The upper deck scenario](scenarios/isles_liner_decks.txt) uses ray queries. It follows Marisande out of the berth and checks the change
+to the distant hull and back. [The promenade views](devlog/2027-01-01-liner.md) cover the lifeboats and lettering.
 
 #### Sheltered water
 

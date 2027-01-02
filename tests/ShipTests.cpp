@@ -255,7 +255,7 @@ ShipPlan plan() {
                 for (const auto& p : fixture.places)
                     check(std::ranges::count_if(frame->places, [&](const auto& q) { return p.pose() == q.pose(); }) == 1, "each piece has exactly one support");
             }
-            check(tables == 46 && beds == 244 && slings == beds && towels == 26, ship.id + ": all the chairs, sun beds and linen are aboard");
+            check(tables == 60 && beds == 244 && slings == beds && towels == 26, ship.id + ": all the chairs, sun beds and linen are aboard");
             // The cabin layouts give every balcony two angled seats and its own table.
             std::set<std::tuple<int, int, int, int>> cabinPlaces;
             std::set<std::string> balconyModels;

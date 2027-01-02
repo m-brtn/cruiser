@@ -930,8 +930,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   boxes, echo, radar, chart, labels and lines. Put no ship, box or lamp of a ship into the plan of a port, and nothing in the code may
   assume that she stands still. Prove it with `set ship_speed <id>=<knots>`: she has to leave her berth as one piece.
 - [Ships](src/sections/Ships.h) holds them all, [ShipPlan](src/sections/ShipPlan.h) reads what `tools/assets/import_ships.py` writes. Never edit
-  `assets_src/ships/ships.txt`. What does not move may not cost anything: no transform, body or light is written for a ship that lies
-  still or that nobody can see stir (`ships_written` is 0 in calm water).
+  `assets_src/ships/ships.txt` or `assets_src/ships/models.cmake`. What does not move may not cost anything: no transform, body or light is written for a ship that lies
+  still or that nobody can see stir. In calm air and water `ships_written` returns to zero after the drives stop.
 - Her lamps burn by circuit and state (`ShipLamps.h`). A new lens needs a circuit, and a light to be seen by needs its sector.
   Check the running lights with `set ship_state <id>=sea` from ahead, abeam and astern, though no ship sails yet.
 - She has hundreds of lamps and the renderer a few. Every lamp has its lens and its card, the cards of a ship are one draw. Real light comes only
@@ -948,6 +948,21 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   a map `ships.hlsl` draws a cabin or a curtain. Look at both from half a metre, in low sun and at night. Flat pale panes and quilted plates were wrong.
 - After a change run `ships`, `port_site`, `isles_traffic`, `isles_port_ships` and `isles_ship_contacts`. Look at every ship from a boat below her side, from the quay,
   from the air, at 170 m and across the bay, by day, in low sun and at night, and in a storm. `set ships all`, `none`, `<berth>` or `<berth>=<ship>` fills the berths.
+
+### Upper decks of the liners
+
+- Keep Hesperine and Marisande together. Use [Saltwind's dimensions and fitted parts](https://github.com/m-brtn/saltmarsh/blob/main/docs/port/upper-decks.md),
+  the four supplied levels, local pivots and instance placements. Keep covered workshop parts in Blender. Both anchors stay housed in traffic.
+- Fit moving parts from the exported joints. The radar trace follows the scanner, the desks follow the shafts, rudders and orders,
+  and the wind sensor feels the ship's motion. Carriage wipers run at sea in rain without a simulated water film. Check park after the rain.
+  The four roof panels share one drive. Keep their travel and the time it takes to clear the pool unchanged through detail switches.
+- Rebuild the distant elevations in Saltwind after a visible change. Compare both sides just before and after the switch to a single hull
+  at a nominal 190 m. Check the lit windows, roof and radar arrays in both directions. Zoom and render height change the actual distance.
+- After changing the lounge, watch floor, pantry or pool bar, [import and bake](README.md#large-ships) all four light fields with
+  `--ship ship-hesperine`. Run the full `--check` without a ship name. Keep the two outside floods on the deck circuit.
+- Run [isles_liner_decks](scenarios/isles_liner_decks.txt) with ray queries. Inspect the bar, seats, glazing and instruments by day
+  and at night, the roof open, halfway and shut, then the ship leaving. Use [isles_liner](scenarios/isles_liner.txt) for the falls,
+  the promenade, close lettering and the storm. Verify that indirect light and traced sun shadows are active in these views.
 
 ## Sheltered water
 
