@@ -419,6 +419,20 @@ drives on the speedboat when sizing per-engine state and effects.
 
   [Path tracer in Quench](https://github.com/m-brtn/Quench/blob/main/docs/render.md#path-tracer)
 
+- [ ] **Motion blur.** Nothing blurs the whole frame today. Thunder softens the edges of the picture under boost, the propeller of the Cay 172
+  spins into a disc, and rain and snow fall as streaks. A weak blur would help the films first, then Drive, fast flight and
+  low frame rates.
+  - [ ] **Blur along the motion that Quench already has** for its anti-aliasing: the camera's, and that of each moved instance. The pass
+    belongs in Quench, after the temporal filter and before rain, particles and the water on the glass, which would otherwise be blurred
+    twice. Set its strength as a shutter time, so that it looks alike at 30 and at 120 frames a second.
+  - [ ] **Keep sharp what the eye rests on.** From the wheel the dash, the instruments and the boat herself stay clear, also when the
+    driver looks round. The HUD and menus are never blurred. The boat may not bleed into the water behind her.
+  - [ ] **Look at the water.** It carries the motion of the camera, not that of its waves, and spray and particles carry none. Check crests,
+    wakes, the burst on a rock and rigging against the sky in motion, with and without MetalFX.
+  - [ ] **A switch in Graphics**, off at first, and a setting of its own for the studio. Measure the frame with and without it.
+
+  [Order of the frame](https://github.com/m-brtn/Quench/blob/main/docs/render.md#the-frame) · [Thunder's blur](src/sections/TurboBlur.h) · [Filming](studio/README.md)
+
 - [ ] **Add an upscaler for every graphics card.** Before DLSS. Below 100 % render scale only the Mac rebuilds the picture
   from several frames (MetalFX). On Windows it is stretched, so the game starts at 100 % there and draws more pixels than
   the Mac does in a large window. The work is in Quench, on the base of AMD's FSR 3.1 upscaler, whose source is under the MIT
