@@ -291,6 +291,62 @@ ShipPlan plan() {
                   ship.id + " carries 852 chairs and 426 tables");
             for (auto [deck, side, room, end] : cabinPlaces)
                 check(cabinPlaces.contains({deck, side, room, 0}), "each chair shares a balcony with a table");
+            // Each socket sits on a shelf, above a different waterline. Local -z is the dry end of a flight.
+            std::set<std::tuple<int, int>> sockets;
+            for (const auto& fixture : hull.parts) {
+                if (!fixture.model.starts_with("ship-liner-pool-ladder-")) continue;
+                const bool deep = fixture.model == "ship-liner-pool-ladder-8";
+                check(deep || fixture.model == "ship-liner-pool-ladder-5", "use the two workshop ladder sizes");
+                check(fixture.levels == std::array<float, 3>{5, 16, 42} && fixture.reach == 135 && fixture.joint == -1 &&
+                          fixture.tint == glm::vec3(1), "each pool uses the four supplied levels");
+                for (const auto& p : fixture.places) {
+                    const int side = p.at.x < 0 ? -1 : 1;
+                    const float station = p.at.z + 135;
+                    const int cm = int(std::round(station * 100));
+                    const bool terrace = cm > 20000;
+                    const float wall = terrace ? 2.13f : deep ? 3.08f : 2.85f;
+                    const float shelf = terrace ? 16.332f : deep ? 27.038f : 26.941f;
+                    check(p.pitch == 0 && std::abs(std::sin(p.yaw) + side) < .00001f && std::abs(std::cos(p.yaw)) < .00001f &&
+                              std::abs(p.at.x - side * wall) < .0001f && std::abs(p.at.y - shelf) < .0001f,
+                          "the tread faces the water and the plugs bear on the wall");
+                    check(sockets.emplace(side, cm).second && std::abs(float(cm) / 100 - station) < .0001f,
+                          "one ladder at each measured station");
+                    check(deep ? cm == (side > 0 ? 15533 : 15645) : terrace ? cm == (side > 0 ? 25823 : 26376) : cm == 11332 || cm == 11754,
+                          "only the deep indoor pool has eight steps");
+                }
+            }
+            check(sockets.size() == 8, ship.id + " carries eight pool ladders");
+
+            // The local upward axis runs from a pipe into the water on both types of fitting.
+            std::set<std::tuple<int, int>> returns, drains;
+            for (const auto& fixture : hull.parts) {
+                const bool wall = fixture.model == "ship-liner-pool-return";
+                if (!wall && fixture.model != "ship-liner-pool-outlet") continue;
+                check(fixture.levels == std::array<float, 3>{2.8f, 7.5f, 17} && fixture.reach == 65 && fixture.joint == -1,
+                      "underwater fittings use the four catalog levels");
+                for (const auto& p : fixture.places) {
+                    const float side = p.at.x < 0 ? -1.f : 1.f;
+                    const float station = p.at.z + 135;
+                    const bool terrace = station > 200, pavilion = !terrace && station > 140;
+                    const float x = terrace ? 2.13f : pavilion ? 3.08f : 2.85f;
+                    const float water = terrace ? 16.113f : pavilion ? 26.827f : 26.757f;
+                    const float floor = terrace ? 15.039f : pavilion ? 24.727f : 25.586f;
+                    const auto insertion = glm::vec3(p.pose()[1]);
+                    if (wall) {
+                        check(glm::length(insertion - glm::vec3(-side, 0, 0)) < .00001f &&
+                                  std::abs(p.at.x - side * (x - .0008f)) < .00005f && std::abs(p.at.y - (water - .410f)) < .00005f,
+                              "return jets face inboard with the seal against the tiles");
+                        check(returns.emplace(int(side), int(std::round(station * 1000))).second, "one jet in each opening");
+                    } else {
+                        const float s = terrace ? 258.87f : pavilion ? 154.7f : 112.36f;
+                        check(glm::length(insertion - glm::vec3(0, 1, 0)) < .00001f && std::abs(p.at.x - side * .82f) < .00005f &&
+                                  std::abs(p.at.y - (floor + .006f)) < .00005f && std::abs(station - s) < .00005f,
+                              "both outlets seat on the flat floor ahead of the slope");
+                        check(drains.emplace(int(side), int(s)).second, "one strainer in each well");
+                    }
+                }
+            }
+            check(returns.size() == 16 && drains.size() == 6, ship.id + " carries 16 returns and six bottom outlets");
             int bulbs = 0;
             for (const auto& lamp : hull.lamps) {
                 if (!lamp.glowOnly) continue;

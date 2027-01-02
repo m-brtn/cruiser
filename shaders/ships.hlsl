@@ -4,7 +4,7 @@
 // InstanceDesc::custom: y the number of the place of this model in her, z 1 for the cards of her lamps (then y is the height of the
 // sea), w the circuits that burn (ShipLamps.hlsli). On a bridge with live instruments xyz is ShipDisplay::pack.
 // params[0].x, the kind (Ships::dress): 1 lenses, 2 panes of rooms, 3 a picture of her lights, 4 finishes of a saloon,
-// 5 pool, 6 bridge display, 7 backlit keys, 8 pitch indicators, 9 cards. w: the
+// 5 pool, 6 bridge display, 7 backlit keys, 8 pitch indicators, 9 cards, 10 pool lining. w: the
 // strength of the normal map
 #define QUENCH_SURFACE_ENVIRONMENT shipRoom
 #define QUENCH_SURFACE_LOCAL
@@ -343,10 +343,27 @@ QuenchSurface shipSurface(QuenchSurfaceInput i) {
         pool.albedo = lerp(pool.albedo, quenchTexture0.Sample(quenchSampler0, i.uv).rgb * i.color.rgb, .36);
         pool.emissive = shipBurns(i.custom.w, uint(quenchMaterial.params[0].y)) ? pool.albedo * quenchMaterial.emissive.rgb : 0.;
         shipRelief(i, pool);
+        if (quenchMaterial.params[0].z > .5) {
+            // Light through a short column of water reaches the tiles. At a grazing angle the surface takes over.
+            const float edge = 1. - saturate(dot(pool.normal, i.view));
+            pool.opacity = lerp(pool.opacity, .94, edge * edge * edge * edge);
+        }
         return pool;
     }
     QuenchSurface s = quenchStandardSurface(i);
     shipRelief(i, s);
+    [branch] if (kind == 10.) {
+        // The same two travelling patterns as the surface. The tesserae repeat every 96 cm, the ripples every 4 m.
+        const float t = frac(quenchFrame.cameraPos.w / 96.);
+        const float2 uv = (.96 / 4.) * i.uv;
+        const float3 a = quenchTexture3.Sample(quenchSampler3, uv + float2(2., -3.) * t).rgb;
+        const float3 b = quenchTexture3.Sample(quenchSampler3, 1.37 * uv + float2(-4., 1.) * t).rgb;
+        const float3 light = lerp(a, b, .36);
+        const float energy = clamp(light.g / .269, .64, 2.);
+        s.albedo = min(float3(.85, .96, .96), s.albedo * float3(.46, .84, .89) * energy);
+        s.emissive = shipBurns(i.custom.w, uint(quenchMaterial.params[0].y)) ? light * quenchMaterial.emissive.rgb * (.38 + s.albedo) : 0.;
+        return s;
+    }
     [branch] if (kind == 1.) {
         // All lenses of a model make one draw. Texture coordinates: the circuit and the arc of its sector over 400, and the bearing of
         // the middle of that (tools/assets/import_ships.py).

@@ -31,7 +31,7 @@ using shiplamps::Circuit;
 
 namespace {
 // The kinds of ships.hlsl.
-enum : int { LensKind = 1, PaneKind = 2, PictureKind = 3, SaloonKind = 4, PoolKind = 5, DisplayKind = 6, LegendKind = 7, MeterKind = 8, CardKind = 9 };
+enum : int { LensKind = 1, PaneKind = 2, PictureKind = 3, SaloonKind = 4, PoolKind = 5, DisplayKind = 6, LegendKind = 7, MeterKind = 8, CardKind = 9, LiningKind = 10 };
 
 constexpr float kVisible = .15f;    // pixels that a ship may be off her true place before her models follow
 constexpr int kStarts = 64;         // parts that begin to load in one frame
@@ -277,9 +277,15 @@ void Ships::dress(std::string_view path, MaterialDesc& m, SurfaceId cloth) const
         m.waterLight = false;
         return;
     }
-    if (name == "Liner / Pool") {
+    if (name == "Liner / Pool" || name == "Liner / Basin" || name == "Liner / Lining") {
+        const bool deep = name == "Liner / Basin";
         m.surface = m_surface;
-        m.params[0] = {PoolKind, Circuit::Passage, 1, 0};
+        m.params[0] = {name == "Liner / Lining" ? LiningKind : PoolKind, Circuit::Passage, deep, 0};
+        if (deep) {
+            m.clearCoat = 1.f;
+            m.clearCoatRoughness = .045f;
+            m.clearCoatReflectance = .0204f; // one air to water interface
+        }
         m.waterLight = false;
         return;
     }

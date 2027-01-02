@@ -97,3 +97,15 @@ The ships use `balcony-chair`, `balcony-chair-19`, `balcony-chair-26`, `balcony-
 `balcony-table-slatted` and `balcony-table-pierced` with the original mats, woven seats
 and anodised frames. The [balcony notes](../../devlog/2027-01-02-liner.md#balcony-furniture)
 identify the reference views and estimated dimensions.
+
+The three passenger tanks and fixed steps share Saltwind's pool and mosaic maps. The dry tilework
+uses the same [original pressed glass colour, normals and roughness](https://github.com/m-brtn/saltmarsh/blob/main/docs/port/upper-decks.md#glass-mosaic).
+The five- and
+eight-step flights (`pool-ladder-5`, `pool-ladder-8`) use `pool-grating` and `pool-step`.
+The original [Blender assembly](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Boats/Liner/PoolAccess.blend)
+uses `ship_liner_bright_{a,n}.jpg`, `ship_liner_bright_mr.png` and `ship_liner_tread_{a,n}.jpg`.
+See [the pool entries](../../devlog/2027-01-02-liner.md#pool-entries-and-underwater-surfaces) for the ship views,
+technical sheets, estimates and controls.
+The same pack supplies `pool-return` and `pool-outlet`, with the plate sharing the handrail finish.
+See the [editable fittings](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Boats/Liner/PoolFittings.blend)
+and [references](https://github.com/m-brtn/saltmarsh/blob/main/docs/port/upper-decks.md#inlets-and-outlets).

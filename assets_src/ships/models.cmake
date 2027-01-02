@@ -261,6 +261,22 @@ set(ship_models
     ships/ship-liner-balcony-table-pierced-lod1.glb
     ships/ship-liner-balcony-table-pierced-lod2.glb
     ships/ship-liner-balcony-table-pierced-lod3.glb
+    ships/ship-liner-pool-ladder-5-lod0.glb
+    ships/ship-liner-pool-ladder-5-lod1.glb
+    ships/ship-liner-pool-ladder-5-lod2.glb
+    ships/ship-liner-pool-ladder-5-lod3.glb
+    ships/ship-liner-pool-ladder-8-lod0.glb
+    ships/ship-liner-pool-ladder-8-lod1.glb
+    ships/ship-liner-pool-ladder-8-lod2.glb
+    ships/ship-liner-pool-ladder-8-lod3.glb
+    ships/ship-liner-pool-return-lod0.glb
+    ships/ship-liner-pool-return-lod1.glb
+    ships/ship-liner-pool-return-lod2.glb
+    ships/ship-liner-pool-return-lod3.glb
+    ships/ship-liner-pool-outlet-lod0.glb
+    ships/ship-liner-pool-outlet-lod1.glb
+    ships/ship-liner-pool-outlet-lod2.glb
+    ships/ship-liner-pool-outlet-lod3.glb
     ships/ship-liner-searchlight-463-lod0.glb
     ships/ship-liner-searchlight-463-lod1.glb
     ships/ship-liner-searchlight-463-lod2.glb
