@@ -288,14 +288,106 @@ set(port_models
     port/port-canteen-lod1.glb
     port/port-canteen-lod2.glb
     port/port-canteen-lod3.glb
+    port/port-car-estate-lod0.glb
+    port/port-car-estate-lod1.glb
+    port/port-car-estate-lod2.glb
+    port/port-car-estate-lod3.glb
+    port/port-car-estate-aerial-lod0.glb
+    port/port-car-estate-aerial-lod1.glb
+    port/port-car-estate-aerial-lod2.glb
+    port/port-car-estate-aerial-lod3.glb
+    port/port-car-estate-alloy-lod0.glb
+    port/port-car-estate-alloy-lod1.glb
+    port/port-car-estate-alloy-lod2.glb
+    port/port-car-estate-alloy-lod3.glb
+    port/port-car-estate-flaps-lod0.glb
+    port/port-car-estate-flaps-lod1.glb
+    port/port-car-estate-flaps-lod2.glb
+    port/port-car-estate-flaps-lod3.glb
+    port/port-car-estate-paint-lod0.glb
+    port/port-car-estate-paint-lod1.glb
+    port/port-car-estate-paint-lod2.glb
+    port/port-car-estate-paint-lod3.glb
+    port/port-car-estate-paper-lod0.glb
+    port/port-car-estate-paper-lod1.glb
+    port/port-car-estate-paper-lod2.glb
+    port/port-car-estate-paper-lod3.glb
+    port/port-car-estate-plain-lod0.glb
+    port/port-car-estate-plain-lod1.glb
+    port/port-car-estate-plain-lod2.glb
+    port/port-car-estate-plain-lod3.glb
+    port/port-car-estate-plain-paint-lod0.glb
+    port/port-car-estate-plain-paint-lod1.glb
+    port/port-car-estate-plain-paint-lod2.glb
+    port/port-car-estate-plain-paint-lod3.glb
+    port/port-car-estate-rack-lod0.glb
+    port/port-car-estate-rack-lod1.glb
+    port/port-car-estate-rack-lod2.glb
+    port/port-car-estate-rack-lod3.glb
+    port/port-car-estate-scuff-lod0.glb
+    port/port-car-estate-scuff-lod1.glb
+    port/port-car-estate-scuff-lod2.glb
+    port/port-car-estate-scuff-lod3.glb
+    port/port-car-estate-strip-lod0.glb
+    port/port-car-estate-strip-lod1.glb
+    port/port-car-estate-strip-lod2.glb
+    port/port-car-estate-strip-lod3.glb
     port/port-car-hatch-lod0.glb
     port/port-car-hatch-lod1.glb
     port/port-car-hatch-lod2.glb
     port/port-car-hatch-lod3.glb
+    port/port-car-hatch-aerial-lod0.glb
+    port/port-car-hatch-aerial-lod1.glb
+    port/port-car-hatch-aerial-lod2.glb
+    port/port-car-hatch-aerial-lod3.glb
+    port/port-car-hatch-alloy-lod0.glb
+    port/port-car-hatch-alloy-lod1.glb
+    port/port-car-hatch-alloy-lod2.glb
+    port/port-car-hatch-alloy-lod3.glb
+    port/port-car-hatch-bonnet-lod0.glb
+    port/port-car-hatch-bonnet-lod1.glb
+    port/port-car-hatch-bonnet-lod2.glb
+    port/port-car-hatch-bonnet-lod3.glb
+    port/port-car-hatch-child-lod0.glb
+    port/port-car-hatch-child-lod1.glb
+    port/port-car-hatch-child-lod2.glb
+    port/port-car-hatch-child-lod3.glb
+    port/port-car-hatch-door-lod0.glb
+    port/port-car-hatch-door-lod1.glb
+    port/port-car-hatch-door-lod2.glb
+    port/port-car-hatch-door-lod3.glb
+    port/port-car-hatch-flaps-lod0.glb
+    port/port-car-hatch-flaps-lod1.glb
+    port/port-car-hatch-flaps-lod2.glb
+    port/port-car-hatch-flaps-lod3.glb
     port/port-car-hatch-paint-lod0.glb
     port/port-car-hatch-paint-lod1.glb
     port/port-car-hatch-paint-lod2.glb
     port/port-car-hatch-paint-lod3.glb
+    port/port-car-hatch-paper-lod0.glb
+    port/port-car-hatch-paper-lod1.glb
+    port/port-car-hatch-paper-lod2.glb
+    port/port-car-hatch-paper-lod3.glb
+    port/port-car-hatch-plain-lod0.glb
+    port/port-car-hatch-plain-lod1.glb
+    port/port-car-hatch-plain-lod2.glb
+    port/port-car-hatch-plain-lod3.glb
+    port/port-car-hatch-plain-paint-lod0.glb
+    port/port-car-hatch-plain-paint-lod1.glb
+    port/port-car-hatch-plain-paint-lod2.glb
+    port/port-car-hatch-plain-paint-lod3.glb
+    port/port-car-hatch-rack-lod0.glb
+    port/port-car-hatch-rack-lod1.glb
+    port/port-car-hatch-rack-lod2.glb
+    port/port-car-hatch-rack-lod3.glb
+    port/port-car-hatch-scuff-lod0.glb
+    port/port-car-hatch-scuff-lod1.glb
+    port/port-car-hatch-scuff-lod2.glb
+    port/port-car-hatch-scuff-lod3.glb
+    port/port-car-hatch-strip-lod0.glb
+    port/port-car-hatch-strip-lod1.glb
+    port/port-car-hatch-strip-lod2.glb
+    port/port-car-hatch-strip-lod3.glb
     port/port-car-sedan-lod0.glb
     port/port-car-sedan-lod1.glb
     port/port-car-sedan-lod2.glb
@@ -352,6 +444,58 @@ set(port_models
     port/port-car-sedan-strip-lod1.glb
     port/port-car-sedan-strip-lod2.glb
     port/port-car-sedan-strip-lod3.glb
+    port/port-car-tall-lod0.glb
+    port/port-car-tall-lod1.glb
+    port/port-car-tall-lod2.glb
+    port/port-car-tall-lod3.glb
+    port/port-car-tall-aerial-lod0.glb
+    port/port-car-tall-aerial-lod1.glb
+    port/port-car-tall-aerial-lod2.glb
+    port/port-car-tall-aerial-lod3.glb
+    port/port-car-tall-alloy-lod0.glb
+    port/port-car-tall-alloy-lod1.glb
+    port/port-car-tall-alloy-lod2.glb
+    port/port-car-tall-alloy-lod3.glb
+    port/port-car-tall-child-lod0.glb
+    port/port-car-tall-child-lod1.glb
+    port/port-car-tall-child-lod2.glb
+    port/port-car-tall-child-lod3.glb
+    port/port-car-tall-door-lod0.glb
+    port/port-car-tall-door-lod1.glb
+    port/port-car-tall-door-lod2.glb
+    port/port-car-tall-door-lod3.glb
+    port/port-car-tall-flaps-lod0.glb
+    port/port-car-tall-flaps-lod1.glb
+    port/port-car-tall-flaps-lod2.glb
+    port/port-car-tall-flaps-lod3.glb
+    port/port-car-tall-paint-lod0.glb
+    port/port-car-tall-paint-lod1.glb
+    port/port-car-tall-paint-lod2.glb
+    port/port-car-tall-paint-lod3.glb
+    port/port-car-tall-paper-lod0.glb
+    port/port-car-tall-paper-lod1.glb
+    port/port-car-tall-paper-lod2.glb
+    port/port-car-tall-paper-lod3.glb
+    port/port-car-tall-plain-lod0.glb
+    port/port-car-tall-plain-lod1.glb
+    port/port-car-tall-plain-lod2.glb
+    port/port-car-tall-plain-lod3.glb
+    port/port-car-tall-plain-paint-lod0.glb
+    port/port-car-tall-plain-paint-lod1.glb
+    port/port-car-tall-plain-paint-lod2.glb
+    port/port-car-tall-plain-paint-lod3.glb
+    port/port-car-tall-rack-lod0.glb
+    port/port-car-tall-rack-lod1.glb
+    port/port-car-tall-rack-lod2.glb
+    port/port-car-tall-rack-lod3.glb
+    port/port-car-tall-scuff-lod0.glb
+    port/port-car-tall-scuff-lod1.glb
+    port/port-car-tall-scuff-lod2.glb
+    port/port-car-tall-scuff-lod3.glb
+    port/port-car-tall-strip-lod0.glb
+    port/port-car-tall-strip-lod1.glb
+    port/port-car-tall-strip-lod2.glb
+    port/port-car-tall-strip-lod3.glb
     port/port-church-lod0.glb
     port/port-church-lod1.glb
     port/port-church-lod2.glb
@@ -936,6 +1080,38 @@ set(port_models
     port/port-minibus-lod1.glb
     port/port-minibus-lod2.glb
     port/port-minibus-lod3.glb
+    port/port-minibus-aerial-lod0.glb
+    port/port-minibus-aerial-lod1.glb
+    port/port-minibus-aerial-lod2.glb
+    port/port-minibus-aerial-lod3.glb
+    port/port-minibus-bumper-lod0.glb
+    port/port-minibus-bumper-lod1.glb
+    port/port-minibus-bumper-lod2.glb
+    port/port-minibus-bumper-lod3.glb
+    port/port-minibus-covers-lod0.glb
+    port/port-minibus-covers-lod1.glb
+    port/port-minibus-covers-lod2.glb
+    port/port-minibus-covers-lod3.glb
+    port/port-minibus-door-lod0.glb
+    port/port-minibus-door-lod1.glb
+    port/port-minibus-door-lod2.glb
+    port/port-minibus-door-lod3.glb
+    port/port-minibus-flaps-lod0.glb
+    port/port-minibus-flaps-lod1.glb
+    port/port-minibus-flaps-lod2.glb
+    port/port-minibus-flaps-lod3.glb
+    port/port-minibus-luggage-lod0.glb
+    port/port-minibus-luggage-lod1.glb
+    port/port-minibus-luggage-lod2.glb
+    port/port-minibus-luggage-lod3.glb
+    port/port-minibus-paint-lod0.glb
+    port/port-minibus-paint-lod1.glb
+    port/port-minibus-paint-lod2.glb
+    port/port-minibus-paint-lod3.glb
+    port/port-minibus-rack-lod0.glb
+    port/port-minibus-rack-lod1.glb
+    port/port-minibus-rack-lod2.glb
+    port/port-minibus-rack-lod3.glb
     port/port-mobile-barrier-lod0.glb
     port/port-mobile-barrier-lod1.glb
     port/port-mobile-barrier-lod2.glb
@@ -1076,6 +1252,54 @@ set(port_models
     port/port-pickup-lod1.glb
     port/port-pickup-lod2.glb
     port/port-pickup-lod3.glb
+    port/port-pickup-aerial-lod0.glb
+    port/port-pickup-aerial-lod1.glb
+    port/port-pickup-aerial-lod2.glb
+    port/port-pickup-aerial-lod3.glb
+    port/port-pickup-alloy-lod0.glb
+    port/port-pickup-alloy-lod1.glb
+    port/port-pickup-alloy-lod2.glb
+    port/port-pickup-alloy-lod3.glb
+    port/port-pickup-bull-bar-lod0.glb
+    port/port-pickup-bull-bar-lod1.glb
+    port/port-pickup-bull-bar-lod2.glb
+    port/port-pickup-bull-bar-lod3.glb
+    port/port-pickup-cans-lod0.glb
+    port/port-pickup-cans-lod1.glb
+    port/port-pickup-cans-lod2.glb
+    port/port-pickup-cans-lod3.glb
+    port/port-pickup-door-lod0.glb
+    port/port-pickup-door-lod1.glb
+    port/port-pickup-door-lod2.glb
+    port/port-pickup-door-lod3.glb
+    port/port-pickup-paint-lod0.glb
+    port/port-pickup-paint-lod1.glb
+    port/port-pickup-paint-lod2.glb
+    port/port-pickup-paint-lod3.glb
+    port/port-pickup-roll-bar-lod0.glb
+    port/port-pickup-roll-bar-lod1.glb
+    port/port-pickup-roll-bar-lod2.glb
+    port/port-pickup-roll-bar-lod3.glb
+    port/port-pickup-rope-lod0.glb
+    port/port-pickup-rope-lod1.glb
+    port/port-pickup-rope-lod2.glb
+    port/port-pickup-rope-lod3.glb
+    port/port-pickup-sacks-lod0.glb
+    port/port-pickup-sacks-lod1.glb
+    port/port-pickup-sacks-lod2.glb
+    port/port-pickup-sacks-lod3.glb
+    port/port-pickup-steps-lod0.glb
+    port/port-pickup-steps-lod1.glb
+    port/port-pickup-steps-lod2.glb
+    port/port-pickup-steps-lod3.glb
+    port/port-pickup-tools-lod0.glb
+    port/port-pickup-tools-lod1.glb
+    port/port-pickup-tools-lod2.glb
+    port/port-pickup-tools-lod3.glb
+    port/port-pickup-works-lod0.glb
+    port/port-pickup-works-lod1.glb
+    port/port-pickup-works-lod2.glb
+    port/port-pickup-works-lod3.glb
     port/port-pilot-steps-lod0.glb
     port/port-pilot-steps-lod1.glb
     port/port-pilot-steps-lod2.glb
