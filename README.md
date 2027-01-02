@@ -1167,6 +1167,16 @@ One looks through the finishes `Front glass`, `Front glass, tinted`, `Clear pane
 darkens. The last two close with the distance, because the coarse levels of their models have a closed sheet instead: `Closed pane`, `Vehicle pane`
 or `Front pane`. `Window` stays the opaque one that is lit from behind at night.
 
+A finish gets its look by its name: the table in [Port.cpp](src/sections/Port.cpp) gives each name a number that [port.hlsl](shaders/port.hlsl) reads. A name
+that is not in the table is drawn plainly. The models bring what may repeat, grain, folds and lettering. The shaders add what may not, each thing in its own place:
+
+- [PortGround.hlsli](shaders/PortGround.hlsli): stones, cracks, joints, tyre marks, oil and worn road paint. It lays the maps by the place on the ground in sheets of
+  1.28 m, which Saltwind's `port_materials.py` has to keep.
+- [PortSteel.hlsli](shaders/PortSteel.hlsli): the age, chalk and rust of boxes, scuffs on posts, dull zinc and the foot of the sheds.
+- [VehicleFinish.hlsli](shaders/VehicleFinish.hlsli): lacquer, panes, lamps, tyres, road dust and chips.
+
+Saltwind's `docs/port/ground-look.md`, `steel-look.md` and `vehicles.md` say who draws what and which photographs it follows.
+
 Another place needs a row in `SitePlan::places` and a folder with its plan and models. The harbour of the yard is the second one: its breakwaters come
 from Saltwind's `Library/yard_harbour_plan.py` and go to `assets_src/harbour`. The ground, the charts, the radar, the depth, the contacts, the lamps and the
 small berths take any number of places. Scenarios read each of them by its folder: `port_marks`, `harbour_marks`.

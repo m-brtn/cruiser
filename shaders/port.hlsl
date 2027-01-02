@@ -43,6 +43,13 @@ QuenchSurface portFinish(QuenchSurfaceInput i) {
     QuenchSurface s = portStock(i, kind > 0. && kind < 6., kind == 3.);
     [branch] if (kind > 0. && kind < 6.) {
         [branch] if (i.normal.y > .8) s = portPaving(s, i, kind);
+    } else if (kind == 6.) {
+        // What a tyre, a pad or a drip leaves: thin where the map thins out, and worn off the grains that stand up.
+        const float2 p = portPlan(i.world);
+        const float wide = max(length(ddx(p)), length(ddy(p)));
+        const float grain = (1. - smoothstep(.004, .03, wide)) * (valueNoise(p * 190.) - .5);
+        s.opacity = .62 * smoothstep(.12, 1.05, s.opacity + .5 * grain);
+        s.roughness = .8;
     } else if (kind == 7.) {
         // The lens glows evenly behind its glass, in its own colour. One that flashes (Site::Mark) goes dark between.
         float lit = night;
@@ -61,15 +68,9 @@ QuenchSurface portFinish(QuenchSurfaceInput i) {
         const float run = valueNoise(float2(face.x * 1.7, face.y * .21) + pour) - .5;
         s.albedo *= 1. + .26 * bay + .18 * pour + .16 * run * smoothstep(.9, .5, abs(i.normal.y));
         s.roughness = clamp(s.roughness - .08 * run, .4, 1.);
+        s = portStains(s, i);
     } else if (kind == 11.) {
-        // Road paint: rubbed away in the wheel tracks and along the pores of the ground.
-        const float2 p = portPlan(i.world);
-        const float wide = max(length(ddx(p)), length(ddy(p)));
-        const float slow = valueNoise(p * .23) - .5;
-        const float grain = (1. - smoothstep(.02, .12, wide)) * (valueNoise(p * 31.) - .5) + (1. - smoothstep(.1, .5, wide)) * (valueNoise(p * 6.7) - .5);
-        const float gone = smoothstep(.18, .52, .9 * slow + .62 * grain);
-        s.albedo = lerp(s.albedo * (.86 + .1 * slow), float3(.115, .112, .105), .85 * gone);
-        s.roughness = lerp(s.roughness, .9, gone);
+        s = portPaint(s, i);
     } else if (kind == 12.) {
         // Trapezoidal sheet too far away for its scan: the ribs follow the wall itself, whichever way it is turned.
         const float3 along = normalize(cross(i.normal, float3(0, 1, 0)) + float3(1e-5, 0, 0));

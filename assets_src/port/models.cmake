@@ -300,10 +300,58 @@ set(port_models
     port/port-car-sedan-lod1.glb
     port/port-car-sedan-lod2.glb
     port/port-car-sedan-lod3.glb
+    port/port-car-sedan-aerial-lod0.glb
+    port/port-car-sedan-aerial-lod1.glb
+    port/port-car-sedan-aerial-lod2.glb
+    port/port-car-sedan-aerial-lod3.glb
+    port/port-car-sedan-alloy-lod0.glb
+    port/port-car-sedan-alloy-lod1.glb
+    port/port-car-sedan-alloy-lod2.glb
+    port/port-car-sedan-alloy-lod3.glb
+    port/port-car-sedan-bonnet-lod0.glb
+    port/port-car-sedan-bonnet-lod1.glb
+    port/port-car-sedan-bonnet-lod2.glb
+    port/port-car-sedan-bonnet-lod3.glb
+    port/port-car-sedan-child-lod0.glb
+    port/port-car-sedan-child-lod1.glb
+    port/port-car-sedan-child-lod2.glb
+    port/port-car-sedan-child-lod3.glb
+    port/port-car-sedan-door-lod0.glb
+    port/port-car-sedan-door-lod1.glb
+    port/port-car-sedan-door-lod2.glb
+    port/port-car-sedan-door-lod3.glb
+    port/port-car-sedan-flaps-lod0.glb
+    port/port-car-sedan-flaps-lod1.glb
+    port/port-car-sedan-flaps-lod2.glb
+    port/port-car-sedan-flaps-lod3.glb
     port/port-car-sedan-paint-lod0.glb
     port/port-car-sedan-paint-lod1.glb
     port/port-car-sedan-paint-lod2.glb
     port/port-car-sedan-paint-lod3.glb
+    port/port-car-sedan-paper-lod0.glb
+    port/port-car-sedan-paper-lod1.glb
+    port/port-car-sedan-paper-lod2.glb
+    port/port-car-sedan-paper-lod3.glb
+    port/port-car-sedan-plain-lod0.glb
+    port/port-car-sedan-plain-lod1.glb
+    port/port-car-sedan-plain-lod2.glb
+    port/port-car-sedan-plain-lod3.glb
+    port/port-car-sedan-plain-paint-lod0.glb
+    port/port-car-sedan-plain-paint-lod1.glb
+    port/port-car-sedan-plain-paint-lod2.glb
+    port/port-car-sedan-plain-paint-lod3.glb
+    port/port-car-sedan-rack-lod0.glb
+    port/port-car-sedan-rack-lod1.glb
+    port/port-car-sedan-rack-lod2.glb
+    port/port-car-sedan-rack-lod3.glb
+    port/port-car-sedan-scuff-lod0.glb
+    port/port-car-sedan-scuff-lod1.glb
+    port/port-car-sedan-scuff-lod2.glb
+    port/port-car-sedan-scuff-lod3.glb
+    port/port-car-sedan-strip-lod0.glb
+    port/port-car-sedan-strip-lod1.glb
+    port/port-car-sedan-strip-lod2.glb
+    port/port-car-sedan-strip-lod3.glb
     port/port-church-lod0.glb
     port/port-church-lod1.glb
     port/port-church-lod2.glb
@@ -1060,30 +1108,6 @@ set(port_models
     port/port-planter-bench-lod1.glb
     port/port-planter-bench-lod2.glb
     port/port-planter-bench-lod3.glb
-    port/port-plate-c0752-lod0.glb
-    port/port-plate-c0752-lod1.glb
-    port/port-plate-c0752-lod2.glb
-    port/port-plate-c0752-lod3.glb
-    port/port-plate-c0918-lod0.glb
-    port/port-plate-c0918-lod1.glb
-    port/port-plate-c0918-lod2.glb
-    port/port-plate-c0918-lod3.glb
-    port/port-plate-c1186-lod0.glb
-    port/port-plate-c1186-lod1.glb
-    port/port-plate-c1186-lod2.glb
-    port/port-plate-c1186-lod3.glb
-    port/port-plate-c3127-lod0.glb
-    port/port-plate-c3127-lod1.glb
-    port/port-plate-c3127-lod2.glb
-    port/port-plate-c3127-lod3.glb
-    port/port-plate-c4409-lod0.glb
-    port/port-plate-c4409-lod1.glb
-    port/port-plate-c4409-lod2.glb
-    port/port-plate-c4409-lod3.glb
-    port/port-plate-c4463-lod0.glb
-    port/port-plate-c4463-lod1.glb
-    port/port-plate-c4463-lod2.glb
-    port/port-plate-c4463-lod3.glb
     port/port-plate-h041-lod0.glb
     port/port-plate-h041-lod1.glb
     port/port-plate-h041-lod2.glb
@@ -1136,6 +1160,30 @@ set(port_models
     port/port-plate-p3305-lod1.glb
     port/port-plate-p3305-lod2.glb
     port/port-plate-p3305-lod3.glb
+    port/port-plate-t0295-lod0.glb
+    port/port-plate-t0295-lod1.glb
+    port/port-plate-t0295-lod2.glb
+    port/port-plate-t0295-lod3.glb
+    port/port-plate-t1846-lod0.glb
+    port/port-plate-t1846-lod1.glb
+    port/port-plate-t1846-lod2.glb
+    port/port-plate-t1846-lod3.glb
+    port/port-plate-t4461-lod0.glb
+    port/port-plate-t4461-lod1.glb
+    port/port-plate-t4461-lod2.glb
+    port/port-plate-t4461-lod3.glb
+    port/port-plate-t5120-lod0.glb
+    port/port-plate-t5120-lod1.glb
+    port/port-plate-t5120-lod2.glb
+    port/port-plate-t5120-lod3.glb
+    port/port-plate-t6308-lod0.glb
+    port/port-plate-t6308-lod1.glb
+    port/port-plate-t6308-lod2.glb
+    port/port-plate-t6308-lod3.glb
+    port/port-plate-t7733-lod0.glb
+    port/port-plate-t7733-lod1.glb
+    port/port-plate-t7733-lod2.glb
+    port/port-plate-t7733-lod3.glb
     port/port-pole-lod0.glb
     port/port-pole-lod1.glb
     port/port-pole-lod2.glb
@@ -1216,6 +1264,34 @@ set(port_models
     port/port-road-tractor-lod1.glb
     port/port-road-tractor-lod2.glb
     port/port-road-tractor-lod3.glb
+    port/port-road-tractor-beacons-lod0.glb
+    port/port-road-tractor-beacons-lod1.glb
+    port/port-road-tractor-beacons-lod2.glb
+    port/port-road-tractor-beacons-lod3.glb
+    port/port-road-tractor-bumper-lod0.glb
+    port/port-road-tractor-bumper-lod1.glb
+    port/port-road-tractor-bumper-lod2.glb
+    port/port-road-tractor-bumper-lod3.glb
+    port/port-road-tractor-door-lod0.glb
+    port/port-road-tractor-door-lod1.glb
+    port/port-road-tractor-door-lod2.glb
+    port/port-road-tractor-door-lod3.glb
+    port/port-road-tractor-name-ridgeway-lod0.glb
+    port/port-road-tractor-name-ridgeway-lod1.glb
+    port/port-road-tractor-name-ridgeway-lod2.glb
+    port/port-road-tractor-name-ridgeway-lod3.glb
+    port/port-road-tractor-name-tern-lod0.glb
+    port/port-road-tractor-name-tern-lod1.glb
+    port/port-road-tractor-name-tern-lod2.glb
+    port/port-road-tractor-name-tern-lod3.glb
+    port/port-road-tractor-paint-lod0.glb
+    port/port-road-tractor-paint-lod1.glb
+    port/port-road-tractor-paint-lod2.glb
+    port/port-road-tractor-paint-lod3.glb
+    port/port-road-tractor-strip-lod0.glb
+    port/port-road-tractor-strip-lod1.glb
+    port/port-road-tractor-strip-lod2.glb
+    port/port-road-tractor-strip-lod3.glb
     port/port-road-west-lod0.glb
     port/port-road-west-lod1.glb
     port/port-road-west-lod2.glb
@@ -1268,6 +1344,10 @@ set(port_models
     port/port-skeletal-trailer-lod1.glb
     port/port-skeletal-trailer-lod2.glb
     port/port-skeletal-trailer-lod3.glb
+    port/port-skeletal-trailer-paint-lod0.glb
+    port/port-skeletal-trailer-paint-lod1.glb
+    port/port-skeletal-trailer-paint-lod2.glb
+    port/port-skeletal-trailer-paint-lod3.glb
     port/port-skip-lod0.glb
     port/port-skip-lod1.glb
     port/port-skip-lod2.glb
@@ -1328,6 +1408,10 @@ set(port_models
     port/port-trailer-legs-up-lod1.glb
     port/port-trailer-legs-up-lod2.glb
     port/port-trailer-legs-up-lod3.glb
+    port/port-trailer-lines-lod0.glb
+    port/port-trailer-lines-lod1.glb
+    port/port-trailer-lines-lod2.glb
+    port/port-trailer-lines-lod3.glb
     port/port-tree-benches-lod0.glb
     port/port-tree-benches-lod1.glb
     port/port-tree-benches-lod2.glb
@@ -1348,10 +1432,26 @@ set(port_models
     port/port-trestle-sea-lod1.glb
     port/port-trestle-sea-lod2.glb
     port/port-trestle-sea-lod3.glb
+    port/port-truck-load-blocks-lod0.glb
+    port/port-truck-load-blocks-lod1.glb
+    port/port-truck-load-blocks-lod2.glb
+    port/port-truck-load-blocks-lod3.glb
+    port/port-truck-load-sacks-lod0.glb
+    port/port-truck-load-sacks-lod1.glb
+    port/port-truck-load-sacks-lod2.glb
+    port/port-truck-load-sacks-lod3.glb
+    port/port-truck-load-timber-lod0.glb
+    port/port-truck-load-timber-lod1.glb
+    port/port-truck-load-timber-lod2.glb
+    port/port-truck-load-timber-lod3.glb
     port/port-truck-rigid-lod0.glb
     port/port-truck-rigid-lod1.glb
     port/port-truck-rigid-lod2.glb
     port/port-truck-rigid-lod3.glb
+    port/port-truck-rigid-paint-lod0.glb
+    port/port-truck-rigid-paint-lod1.glb
+    port/port-truck-rigid-paint-lod2.glb
+    port/port-truck-rigid-paint-lod3.glb
     port/port-tyres-lod0.glb
     port/port-tyres-lod1.glb
     port/port-tyres-lod2.glb

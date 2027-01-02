@@ -106,6 +106,7 @@ Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface, S
         if (p.borrowed()) part.folder = "yard"; // with the finishes of the yard
         else part.note.x = p.detail; // for the panes that close with the distance (port.hlsl)
         if (m_night) part.note.y = m_night->around(p.at, .5f * p.size, p.angle); // for rays
+        part.note.z = glm::fract(float(m_site.parts.size()) * .618034f) * .98f + .01f; // what sets one box or post apart from the next (PortSteel.hlsli)
         part.optics = p.model.ends_with("-glow");
         part.flag = p.model.ends_with("-flag");
         part.bed = footings.standsInSea(plan, p);
@@ -251,15 +252,15 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
         Kind{"Cab enamel", 33},     Kind{"Chassis enamel", 31},    Kind{"Cab glass", 21, false, false, 95},
         Kind{"Cab pane", 30},       Kind{"Clear lens", 22},        Kind{"Coloured lens", 25},
         Kind{"Plated", 24},         Kind{"Bright trim", 24},       Kind{"Mirror glass", 24},
-        Kind{"Greased steel", 28},  Kind{"Moulded black", 27},     Kind{"Seat cloth", 29},
+        Kind{"Greased steel", 28},  Kind{"Truck alloy", 28},   Kind{"Moulded black", 27},     Kind{"Seat cloth", 29},
         Kind{"Cabin cloth", 29},
         Kind{"Broomed concrete", 1, true}, Kind{"Asphalt", 2, true},
         Kind{"Patched asphalt", 3, true},  Kind{"Coral gravel", 4, true},
         Kind{"Slab paving", 5, true},      Kind{"Lamp lens", 7},
         Kind{"Window", 8},                 Kind{"Glare", 9},
         Kind{"Quay concrete", 10, false, true}, Kind{"Old quay concrete", 10, false, true},
-        Kind{"Line paint", 11, true},      Kind{"Cladding", 12},
-        Kind{"Walkway concrete", 0, true},
+        Kind{"Line paint", 11, true},      Kind{"Walkway concrete", 1, true},
+        Kind{"Mobile scuff", 6},
         Kind{"Fender facing", 0, false, true},
         Kind{"Timber", 0, false, true},         Kind{"Quay timber", 0, false, true},
         Kind{"Jetty timber", 0, false, true},   Kind{"Rubbing timber", 0, false, true},
@@ -279,7 +280,8 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
         Kind{"Front pane", 14},
         // Sheet steel and what it is painted with (PortSteel.hlsli).
         Kind{"Boxes sheet", 15},  Kind{"Boxes ribbed", 15}, Kind{"Print boxes", 15}, Kind{"Boxes far", 15},
-        Kind{"Enamel", 16},       Kind{"Galvanised", 17},   Kind{"Sheds painted wall", 18},
+        Kind{"Machine paint", 16}, Kind{"Dipped steel", 17}, Kind{"Cladding", 18},
+        Kind{"Sheds green folds", 18}, Kind{"Sheds green sheet", 18}, Kind{"Sheds new folds", 18}, Kind{"Sheds oxide folds", 18}, Kind{"Sheds oxide sheet", 18}, Kind{"Sheds painted wall", 18},
     };
     const auto kind = std::ranges::find(kinds, name, &Kind::name);
     const auto glass = [](float k) { return k == 13 || k == 14 || k == 21 || k == 22 || k == 30; };
@@ -297,7 +299,7 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
     m.params[0].x = kind->kind;
     m.puddles = kind->ground ? 1.f : 0.f;
     m.waterLight = sea;
-    if (name == "Cladding" && !distant) m.params[0].x = 0.f;
+    if (name == "Cladding" && distant) m.params[0].x = 12.f;
     if (kind->kind >= 20) m.surface = m_vehicle;
     // What a ray or a probe sees of the lacquer. The shader sets its own (VehicleFinish.hlsli).
     if (kind->kind == 20 || kind->kind == 33) m.clearCoat = 1.f, m.clearCoatRoughness = .04f, m.clearCoatReflectance = .045f;
@@ -316,6 +318,8 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
         m.params[2].y = kind->closes;
     }
     if (name == "Glare") m.blend = BlendMode::AlphaBlend;
+    // Rubber and oil lie on the concrete as a film. Cut out of their map they were torn black scraps.
+    if (kind->kind == 6) m.blend = BlendMode::AlphaBlend, m.onSurface = true, m.shadows = ShadowMode::None;
     // The emitter stands in its lens. A shadow of the glass would cover the whole beam.
     if (name == "Glare" || name == "Lamp lens") m.shadows = ShadowMode::None;
 }
