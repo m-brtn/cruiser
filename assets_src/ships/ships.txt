@@ -1121,6 +1121,7 @@ lead -7.834 6.468 131.776 -0.148 0.362 0.92 port any 2
 lead -2.269 6.468 132.364 -0.044 0.367 0.929 port any 2
 room materials/marine/traffic-ship-hesperine 0 -15.55 29.72 -81 15.55 32.13 -58.85 daylight
 room materials/marine/traffic-ship-hesperine-watch 0 -19.64 26.95 -89.65 19.64 29.278 -80.08 daylight bridge ship-liner-watch
+display ship-liner-watch scanner-1 -109.806 propeller-starboard rudder-starboard
 room materials/marine/traffic-ship-hesperine-pantry 0 -6.06 30.16 -5.27 6.06 32.668 -1.61 daylight saloon ship-liner-pantry
 lamp saloon spa - -5.36 32.57 12.45 1 0.5972 0.26225 0.098 beam 0 -0.914 0.405 47 143
 lamp saloon spa - 5.36 32.57 12.45 1 0.5972 0.26225 0.098 beam 0 -0.914 0.405 47 143
@@ -1550,11 +1551,11 @@ lamp passage spa - -9.297 32.34 57.278 1 0.70838 0.33716 0.077 beam -0.766 -0.64
 lamp passage spa - 9.297 32.34 51.678 1 0.70838 0.33716 0.077 beam 0.766 -0.643 0 32 134
 lamp passage spa - 9.297 32.34 53.828 1 0.70838 0.33716 0.077 beam 0.766 -0.643 0 32 134
 lamp passage spa - 9.297 32.34 55.978 1 0.70838 0.33716 0.077 beam 0.766 -0.643 0 32 134
-lamp bridge spa - -16 29.202 -83.7 1 0.83077 0.521 0.128 beam 0 -1 0 22 137
-lamp bridge spa - -7 29.202 -86.15 1 0.83077 0.521 0.128 beam 0 -1 0 22 137
-lamp bridge spa - 0 29.202 -86.45 1 0.83077 0.521 0.128 beam 0 -1 0 22 137
-lamp bridge spa - 7 29.202 -86.15 1 0.83077 0.521 0.128 beam 0 -1 0 22 137
-lamp bridge spa - 16 29.202 -83.7 1 0.83077 0.521 0.128 beam 0 -1 0 22 137
+lamp bridge spa - -16.32 29.202 -84.88 1 0.83077 0.521 0.128 beam 0 -1 0 22 137
+lamp bridge spa - -7.74 29.202 -85.88 1 0.83077 0.521 0.128 beam 0 -1 0 22 137
+lamp bridge spa - 0 29.202 -87.45 1 0.83077 0.521 0.128 beam 0 -1 0 22 137
+lamp bridge spa - 7.74 29.202 -85.88 1 0.83077 0.521 0.128 beam 0 -1 0 22 137
+lamp bridge spa - 16.32 29.202 -84.88 1 0.83077 0.521 0.128 beam 0 -1 0 22 137
 lamp passage spa - -12.5 18.01 126.2 1 0.70838 0.33716 0.11 beam 0 -1 0 26 140
 lamp passage spa - -12.5 18.01 123 1 0.70838 0.33716 0.11 beam 0 -1 0 26 140
 lamp passage spa - 12.5 18.01 126.2 1 0.70838 0.33716 0.11 beam 0 -1 0 26 140

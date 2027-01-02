@@ -102,6 +102,12 @@ struct ShipPlan {
         bool daylight = false; // a second field for the light coming in through the windows
         glm::vec3 low, high;
     };
+    // The radar reads the scanner from the line of the bow, the two screws share one speed.
+    struct Display {
+        std::string model;
+        float bearing = 0;
+        int scanner = -1, shaft = -1, rudder = -1;
+    };
     struct Hull {
         std::string id, kind;
         float length, beam, draught, top; // top: over the water
@@ -115,6 +121,7 @@ struct ShipPlan {
         std::vector<Horn> horns;
         std::vector<Lamp> lamps;
         std::vector<Room> rooms;
+        Display display;
     };
     struct Ship {
         std::string id, name;

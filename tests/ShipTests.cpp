@@ -1,5 +1,6 @@
 // The large ships without the game: how they are read, how they float, who takes which berth and how the lines run.
 #include "ShipBerths.h"
+#include "ShipDisplay.h"
 #include "ShipLines.h"
 #include "ShipMotion.h"
 #include "ShipPlan.h"
@@ -32,6 +33,38 @@ std::string read(const char* path) {
     return {std::istreambuf_iterator<char>(file), {}};
 }
 
+void repeaters() {
+    ShipDisplay r;
+    r.contact({1, 0}, {0, -1});
+    auto data = r.pack();
+    check(int(data.x) % 2048 == 0 && int(data.y) % 262144 == 0, "a set in standby has neither trace nor target");
+    r.live = true;
+    const auto range = ShipDisplay::range;
+    r.contact({0, -1.01f * range}, {0, -1});
+    check(int(r.pack().y) % 262144 == 0, "a ship outside the last ring is not pinned to its edge");
+    r.contact({range, 0}, {0, -1});
+    check(int(r.pack().y) % 262144 == 511 + 256 * 512, "starboard plots on the right, even at full range");
+    r.contact({0, -range * .75f}, {0, -1});
+    r.contact({-.25f * range, 0}, {0, -1});
+    r.contact({-.9f * range, 0}, {0, -1});
+    for (int k = -120; k <= 120; ++k) {
+        r.rudder = k / 3.f;
+        r.rpm = 1.25f * k;
+        r.bearing = k * 5.85f;
+        data = r.pack();
+        check(data.z < 0 && glm::all(glm::lessThan(glm::abs(data), glm::vec3(4194304))), "no glare card, at most 22 bits");
+        const int x = int(data.x), y = int(data.y), z = int(-data.z);
+        check((y % 262144) == 192 + 256 * 512 && (z % 262144) == 256 + 65 * 512, "the nearest two ship positions survive every helm angle");
+        check((y >> 18) + 16 * (z >> 18) == k + 120, "rudder order across the full scale");
+        check(std::abs(((x >> 11) - 450) / 3.f - r.rpm) <= .167f, "shaft speed on the astern and ahead scales");
+        const auto angle = ((x % 2048) - 1) * (360.f / 2047.f);
+        check(angle >= 0 && std::abs(std::remainder(angle - r.bearing, 360.f)) < .089f, "the leading edge follows the antenna through north");
+    }
+    r = {.live = true};
+    r.contact({.5f * range, 0}, {1, 0});
+    check(int(r.pack().y) % 262144 == 256 + 128 * 512, "the same ship moves to the top when the bow comes round");
+}
+
 // ---- the installed ships
 ShipPlan plan() {
     const auto text = read(ASSETS "/ships/ships.txt");
@@ -54,6 +87,22 @@ ShipPlan plan() {
             check(!ShipPlan::parse(broken), std::string("reject a misplaced room field with ") + invalid);
         }
     }
+    const auto panel = text.find("display ship-liner-watch ");
+    check(panel != std::string::npos, "a live display on the bridge");
+    if (panel != std::string::npos) {
+        const auto row = text.substr(panel, text.find('\n', panel) - panel);
+        for (const auto& invalid : std::array<std::string, 7>{
+                 "display ship-liner-watch - 0 propeller-port rudder-port",
+                 "display ship-liner-watch scanner-1 0 rudder-port propeller-port",
+                 "display ship-liner-pantry scanner-1 0 propeller-port rudder-port",
+                 "display ship-liner-watch scanner-1 none propeller-port rudder-port",
+                 "display absent scanner-1 0 propeller-port rudder-port",
+                 "display ship-liner-watch scanner-1 0 propeller-port absent", row + "\n" + row}) {
+            auto broken = text;
+            broken.replace(panel, row.size(), invalid);
+            check(!ShipPlan::parse(broken), "bad bridge instruments rejected");
+        }
+    }
     std::set<std::string> names;
     for (const auto& ship : ships->ships) {
         const auto& hull = ships->hullOf(ship);
@@ -70,6 +119,11 @@ ShipPlan plan() {
             check(!demo::shiplamps::marks(lamp.circuit) || lamp.arc > 0, ship.id + ": a running light has a sector", lamp.arc);
         if (hull.kind == "liner") {
             using namespace demo::shiplamps;
+            check(hull.display.model == "ship-liner-watch" && std::abs(hull.display.bearing + 109.806f) < .001f,
+                  "the X-band set reads from the mounted face");
+            for (const auto& j : hull.joints)
+                if (j.way == ShipPlan::Joint::Way::Shaft && hull.display.shaft >= 0)
+                    check(j.spin == hull.joints[std::size_t(hull.display.shaft)].spin, "the two shafts use one commanded speed");
             check(hull.rooms.size() == 3, ship.id + ": the lounge, watch floor and pantry have independent light fields");
             std::set<std::string> maps;
             for (const auto& r : hull.rooms) {
@@ -472,6 +526,7 @@ int main() {
     bridgeWipers(ships);
     poolRoof(ships);
     mastDrives(ships);
+    repeaters();
     berths();
     rope();
     quay("catamaran", 24, 8, 1.9f, 4, 4);

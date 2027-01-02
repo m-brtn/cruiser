@@ -5,6 +5,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <sstream>
 
@@ -204,6 +205,17 @@ quench::Result<ShipPlan> ShipPlan::parse(std::string_view text) {
             }
             if (std::ranges::find(h.rooms, r.model, &Room::model) != h.rooms.end()) return wrong("two fields for one room");
             h.rooms.push_back(std::move(r));
+        } else if (kind == "display") {
+            using Way = Joint::Way;
+            auto& d = h.display;
+            const auto reads = [&](int& index, Way way) {
+                return joint(line, h.joints, index) && index >= 0 && h.joints[std::size_t(index)].way == way;
+            };
+            if (!d.model.empty() || !(line >> d.model) || !reads(d.scanner, Way::Scanner) || !(line >> d.bearing) ||
+                !std::isfinite(d.bearing) || !reads(d.shaft, Way::Shaft) || !reads(d.rudder, Way::Helm))
+                return wrong("invalid bridge instrument or drive");
+            const auto room = std::ranges::find(h.rooms, d.model, &Room::model);
+            if (room == h.rooms.end() || room->circuit != Circuit::Bridge) return wrong("display outside a wheelhouse");
         } else if (kind == "lamp") {
             if (!lamp(line, h.joints, h.lamps.emplace_back())) return wrong("not a lamp");
         } else

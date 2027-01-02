@@ -31,7 +31,7 @@ using shiplamps::Circuit;
 
 namespace {
 // The kinds of ships.hlsl.
-enum : int { LensKind = 1, PaneKind = 2, PictureKind = 3, SaloonKind = 4, PoolKind = 5, CardKind = 9 };
+enum : int { LensKind = 1, PaneKind = 2, PictureKind = 3, SaloonKind = 4, PoolKind = 5, DisplayKind = 6, LegendKind = 7, CardKind = 9 };
 
 constexpr float kVisible = .15f;    // pixels that a ship may be off her true place before her models follow
 constexpr int kStarts = 64;         // parts that begin to load in one frame
@@ -110,9 +110,10 @@ Result<void> Ships::load(Scene& scene, SceneAssets& assets, SurfaceId surface) {
                     const auto middle = glm::vec3(local * glm::vec4(.5f * (part.low + part.high), 1)), size = .5f * (part.high - part.low);
                     const glm::vec3 half = glm::abs(glm::vec3(local[0])) * size.x + glm::abs(glm::vec3(local[1])) * size.y + glm::abs(glm::vec3(local[2])) * size.z;
                     // Keep fitted layers on one level, from the paint on a hull down to the cloth on a chair.
+                    const bool display = ship.hull->display.model == part.model;
                     const auto twin = std::ranges::find_if(ship.members, [&](const Member& m) {
                         return m.joint == part.joint && m.when == part.when && m.levels == part.levels && m.reach == part.reach && m.middle == middle && m.half == half &&
-                               m.local == local;
+                               m.local == local && m.display == display;
                     });
                     if (twin != ship.members.end() && !twin->flag && !part.model.ends_with("-flag")) {
                         twin->cuts.push_back({.model = part.model, .tint = part.tint});
@@ -121,7 +122,7 @@ Result<void> Ships::load(Scene& scene, SceneAssets& assets, SurfaceId surface) {
                     ship.members.push_back({.cuts = {{.model = part.model, .tint = part.tint}}, .local = local, .middle = middle, .half = half, .levels = part.levels,
                                             .reach = part.reach, .joint = part.joint, .number = number++, .when = part.when,
                                             .flag = part.model.ends_with("-flag"),
-                                            .beyondHull = part.joint >= 0 && ship.hull->joints[std::size_t(part.joint)].beyondHull()});
+                                            .beyondHull = part.joint >= 0 && ship.hull->joints[std::size_t(part.joint)].beyondHull(), .display = display});
                 }
         for (const auto& far : row.far) {
             m_hullOf[far.model] = row.hull;
@@ -238,6 +239,23 @@ void Ships::dress(std::string_view path, MaterialDesc& m, SurfaceId cloth) const
         m.surface = m_surface;
         m.params[0] = {PaneKind, Circuit::Cabin, m.textures[0] ? 0.f : 1.f, 0}; // without a map: framed() of import_ships.py
         m.waterLight = false;
+        return;
+    }
+    if (name == "Liner / Bridge LCD") {
+        m.surface = m_surface;
+        m.params[0] = {DisplayKind, 0, 0, 0};
+        m.waterLight = false;
+        return;
+    }
+    if (name == "Liner / Clear" && room && room->circuit == Circuit::Bridge) {
+        m = gloss::clearGlass(m); // clear guard over the power key
+        return;
+    }
+    if (name == "Liner / Bridge keys" && room) {
+        m.surface = m_surface;
+        m.params[0] = {LegendKind, 0, 0, 0};
+        m.textures[1] = m.textures[3]; // backlit ink. The switches have uniform metalness and roughness
+        lightRoom();
         return;
     }
     if (name == "Liner / Instruments" || name == "Liner / Coffee Print") { // backlit by day too, independently of the cabin lamps
@@ -675,7 +693,7 @@ bool Ships::pick(SceneAssets& assets, const Ship& ship, Member& m, float distanc
         if (m.lod >= 0) assets.removeModel(cut.shown);
         cut.shown = std::exchange(cut.next, {});
         assets.setTransform(cut.shown, pose(), true);
-        assets.setInstanceColor(cut.shown, glm::vec4(cut.tint, 1), {0, m.number, 0, float(ship.burning)});
+        assets.setInstanceColor(cut.shown, glm::vec4(cut.tint, 1), m.data(ship.burning));
         assets.setVisible(cut.shown, visible);
     }
     m.lod = want;
@@ -704,6 +722,22 @@ void Ships::fly(SceneAssets& assets, const Ship& ship, Member& m, const View& vi
     }
 }
 
+ShipDisplay Ships::repeater(const Ship& ship) const {
+    const auto& d = ship.hull->display;
+    const auto scanner = std::size_t(d.scanner);
+    ShipDisplay r;
+    r.live = ship.state != State::Port && ship.phase[scanner] > 0;
+    r.bearing = ship.turned[scanner] + d.bearing;
+    r.rpm = ship.hull->joints[std::size_t(d.shaft)].spin * ship.speed / .514444f;
+    r.rudder = ship.turned[std::size_t(d.rudder)];
+    if (r.live) {
+        const auto ahead = ship.ahead();
+        for (const auto& other : m_ships)
+            if (other.present && &other != &ship) r.contact(other.at - ship.at, ahead);
+    }
+    return r;
+}
+
 void Ships::stream(SceneAssets& assets, Ship& ship, const View& view, bool switched, bool turned) {
     auto& scene = assets.scene();
     const bool moved = ship.motion.moved(ship.drawn, ship.pose, ship.hull->top) * view.pixelScale > kVisible * std::max(ship.away, 1.f);
@@ -720,7 +754,7 @@ void Ships::stream(SceneAssets& assets, Ship& ship, const View& view, bool switc
     };
     const auto colour = [&](const Member& m) {
         if (m.lod < 0) return;
-        for (const auto& cut : m.cuts) assets.setInstanceColor(cut.shown, glm::vec4(cut.tint, 1), {0, m.number, 0, float(ship.burning)});
+        for (const auto& cut : m.cuts) assets.setInstanceColor(cut.shown, glm::vec4(cut.tint, 1), m.data(ship.burning));
     };
     const auto reveal = [&](const Member& m) {
         if (m.lod >= 0)
@@ -781,7 +815,12 @@ void Ships::stream(SceneAssets& assets, Ship& ship, const View& view, bool switc
                 continue;
             }
             if (moved || changed(m.joint)) place(m);
-            if (switched) colour(m);
+            bool refresh = switched;
+            if (m.display && m.lod >= 0 && m.lod < 3) {
+                const auto data = repeater(ship).pack();
+                refresh |= data != std::exchange(m.readings, data);
+            }
+            if (refresh) colour(m);
         }
         if (waiting == before && stale)
             for (auto& m : ship.members)
@@ -1114,6 +1153,14 @@ std::optional<double> Ships::value(std::string_view name) const {
         for (const auto& j : ship->hull->joints)
             if (j.way == ShipPlan::Joint::Way::Cover) return ship->roof.opening(j.cover.ramp);
         return {};
+    }
+    if (what == "sweep" || what == "rpm" || what == "rudder" || what == "targets") {
+        if (ship->hull->display.model.empty() || ship->turned.empty()) return {};
+        const auto r = repeater(*ship);
+        if (what == "sweep") return r.live ? std::fmod(r.bearing + 720.f, 360.f) : -1.f;
+        if (what == "rpm") return r.rpm;
+        if (what == "rudder") return r.rudder;
+        return double(std::ranges::count_if(r.targets, [](const auto& t) { return t.distance <= ShipDisplay::range; }));
     }
     if (what == "scanners" || what == "cups" || what == "vane") {
         using Way = ShipPlan::Joint::Way;

@@ -9,6 +9,7 @@
 // model can stand for the whole ship. What has not moved by a visible amount is not written again.
 #include "HornField.h"
 #include "Port.h"
+#include "ShipDisplay.h"
 #include "ShipLines.h"
 #include "ShipMotion.h"
 #include "ShipPlan.h"
@@ -72,6 +73,11 @@ public:
         int joint = -1, number = 0, lod = -1, loading = -1;
         std::uint8_t when = 7;
         bool flag = false, beyondHull = false; // a member that stays over a far hull
+        bool display = false;
+        glm::vec3 readings{0};
+        glm::vec4 data(std::uint32_t lights) const {
+            return glm::vec4(display ? readings : glm::vec3(0, number, 0), float(lights));
+        }
         float bearing = 0; // of a flag in the wind
     };
     struct Ship {
@@ -211,6 +217,7 @@ private:
     void drop(quench::render::SceneAssets& assets, Member& member);
     bool turn(Ship& ship, const View& view);
     static float onLand(const Ship& ship, std::size_t joint, float level);
+    ShipDisplay repeater(const Ship& ship) const;
     void stream(quench::render::SceneAssets& assets, Ship& ship, const View& view, bool switched, bool turned);
     void fly(quench::render::SceneAssets& assets, const Ship& ship, Member& flag, const View& view);
     std::vector<Site::Block> blocks(const Ship& ship) const;

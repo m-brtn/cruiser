@@ -59,3 +59,9 @@ the lounge, watch floor and pantry come from the exported meshes and fixtures.
 The watch seats are instances of Saltwind's `bridge-chair` in the assembled wheelhouse,
 with the shared marine vinyl maps. The editable chair and its adjustable pivots are in
 [Watch.blend](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Boats/Liner/Watch.blend).
+
+The [bridge electronics](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Boats/Liner/Controls.blend)
+and two styles of desk use Saltwind's separate catalogue fittings and prints. The source of
+the original labels and readouts is [port_more_liner_maps.py](https://github.com/m-brtn/saltmarsh/blob/main/Library/port_more_liner_maps.py).
+The [working notes](../../devlog/2027-01-02-liner.md#navigation-and-manoeuvring-desks)
+give the drawing and photograph references and the limits of the simulation.

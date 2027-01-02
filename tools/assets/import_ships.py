@@ -187,7 +187,8 @@ class Model:
             return maps[image["name"]]
 
         def lettered(entry):
-            return any(word in entry["name"] for word in ("Livery", "Lettering", "Names", "Print", "Sign", "Marks", "Flag", "flag"))
+            return any(word in entry["name"] for word in ("Livery", "Lettering", "Names", "Print", "Sign", "Marks", "Flag", "flag",
+                                                          "Bridge LCD", "Bridge keys", "Liner / Colours"))
 
         # The largest sheet with lettering is map 0 of its model, where TextureSizes.h finds it.
         prints = {entry["pbrMetallicRoughness"]["baseColorTexture"]["index"] for entry in index["materials"]
@@ -196,6 +197,11 @@ class Model:
                      for number in self.finishes(lod) if number != LENS}
         for number in sorted(prints & used_here, key=lambda n: -index["images"][index["textures"][n]["source"]]["slice"][1]):
             texture(number, True)
+
+        # Both faces and the emission map of the control legends need the same lower size limit.
+        for number in self.finishes(lod):
+            if number != LENS and index["materials"][number]["name"] == "Liner / Bridge keys":
+                texture(index["materials"][number]["emissiveTexture"]["index"], True)
 
         def finish(number):
             if number == LENS:
@@ -827,6 +833,9 @@ class Fleet:
                         continue
                     lo, hi = r["bounds"]
                     out.append(f"room materials/marine/{field}-{r['id']} 0 {numbers(lo + hi)} daylight {r['circuit']} {models[0]}")
+                    if panel := r.get("display"):
+                        out.append(f"display {models[0]} {slug(panel['scanner'])} {digits(panel['bearing'])} "
+                                   f"{slug(panel['shaft'])} {slug(panel['rudder'])}")
             lamps = [self.lamp(l, place, p.get("joint", "-"), id_, p.get("when")) for p in parts if p["model"] in self.models
                      for place in self.places(p) for l in self.models[p["model"]].lamps()]
             lamps += [self.lamp(l, [0, 0, 0, 0, 0], l.get("joint", "-"), id_, l.get("when")) for l in h.get("lamps", [])]

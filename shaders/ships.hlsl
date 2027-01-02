@@ -2,8 +2,9 @@
 // one sees into. All of it goes by one number per ship, so nothing here knows whether she lies at a berth or sails.
 //
 // InstanceDesc::custom: y the number of the place of this model in her, z 1 for the cards of her lamps (then y is the height of the
-// sea), w the circuits that burn (ShipLamps.hlsli)
-// params[0].x, the kind (Ships::dress): 1 lenses, 2 panes of rooms, 3 a picture of her lights, 4 finishes of a saloon, 9 cards. w: the
+// sea), w the circuits that burn (ShipLamps.hlsli). On a bridge with live instruments xyz is ShipDisplay::pack.
+// params[0].x, the kind (Ships::dress): 1 lenses, 2 panes of rooms, 3 a picture of her lights, 4 finishes of a saloon,
+// 5 pool, 6 bridge display, 7 backlit keys, 9 cards. w: the
 // strength of the normal map
 #define QUENCH_SURFACE_ENVIRONMENT shipRoom
 #define QUENCH_SURFACE_LOCAL
@@ -216,10 +217,76 @@ void shipRelief(QuenchSurfaceInput i, inout QuenchSurface s) {
     s.normal = normalize(flat + scale * (s.normal - flat));
 }
 
+// Saltwind's Bridge LCD has two 992 by 744 faces. The ink in the circular scales and the strip
+// under the helm is supplied by the same texture as the fixed figures. Use the original footprint
+// across the cut, or the boundary will sample half the atlas when the needle turns.
+float bridgeContact(float2 p, uint bits, float aa) {
+    const uint id = bits & 262143u;
+    if (id == 0u) return 0.;
+    const float2 delta = p - (float2(id & 511u, id >> 9) - 256.) * (314. / 255.);
+    const float r = length(delta);
+    return 1. - smoothstep(1., 1. + aa, abs(r - 6.));
+}
+
+QuenchSurface shipDisplay(QuenchSurfaceInput i) {
+    const float2 size = float2(2048., 1024.);
+    const uint3 bits = uint3(round(abs(i.custom.xyz))); // ShipDisplay::pack
+    const uint sweep = bits.x & 2047u;
+    const float2 pixel = i.uv * size;
+    float2 sampleAt = pixel;
+    float3 light = 0.;
+#if !QUENCH_SURFACE_HIT
+    const float2 dx = ddx(i.uv), dy = ddy(i.uv);
+    const float aa = max(1., max(length(dx * size), length(dy * size)));
+#else
+    const float aa = 1.;
+#endif
+    [branch] if (pixel.y < 776. && pixel.x > 1024.) {
+        const float rpm = (float(bits.x >> 11) - 450.) / 3.;
+        const float2 centre = float2(pixel.x < 1536. ? 1294. : 1778., 354.);
+        const float2 q = pixel - centre;
+        if (dot(q, q) < 124. * 124.) {
+            const float a = radians(rpm), c = cos(a), s = sin(a);
+            sampleAt = centre + float2(c * q.x + s * q.y, c * q.y - s * q.x);
+        }
+        if (pixel.y >= 648. && pixel.y <= 680. && abs(pixel.x - 1536.) < 420.) {
+            const float rudder = (float((bits.y >> 18) + ((bits.z >> 18) << 4)) - 120.) / 3.;
+            sampleAt.x = 1536. + clamp(pixel.x - 1536. - 10. * rudder, -16., 16.);
+        }
+    } else if (pixel.y < 776. && sweep > 0u) {
+        if (length(pixel - float2(862., 91.)) < 9.) sampleAt.x += 97.;
+        if (length(pixel - float2(959., 91.)) < 9.) sampleAt.x -= 97.;
+        const float2 p = pixel - float2(382., 388.);
+        const float r = length(p);
+        if (r <= 314.) {
+            const float a = float(sweep - 1u) * (6.283185307 / 2047.);
+            const float2 forward = float2(sin(a), -cos(a));
+            const float behind = dot(p, float2(forward.y, -forward.x));
+            const float along = dot(p, forward);
+            const float trailing = saturate(1. - max(0., behind) / max(along * .39, 1.));
+            const float beam = 1. - smoothstep(.5, .5 + aa, abs(behind));
+            const float shade = trailing * trailing * smoothstep(-aa, .1, behind);
+            light = float3(.12, .94, .64) * (beam * .41 + shade * .13) * smoothstep(4., 13., along);
+            light += float3(1., .57, .086) * max(bridgeContact(p, bits.y, aa), bridgeContact(p, bits.z, aa));
+            light *= 1. - smoothstep(4., 15., aa);
+        }
+    }
+    QuenchSurface s = quenchStandardSurface(i);
+#if !QUENCH_SURFACE_HIT
+    const float3 colour = quenchTexture0.SampleGrad(quenchSampler0, sampleAt / size, dx, dy).rgb;
+#else
+    const float3 colour = quenchTexture0.Sample(quenchSampler0, sampleAt / size).rgb;
+#endif
+    s.albedo = colour * quenchMaterial.baseColor.rgb * i.color.rgb;
+    s.emissive = colour * quenchMaterial.emissive.rgb + light;
+    return s;
+}
+
 QuenchSurface shipSurface(QuenchSurfaceInput i) {
     const float kind = quenchMaterial.params[0].x;
     [branch] if (kind == 9.) return shipGlare(i);
     [branch] if (kind == 2.) return shipPane(i);
+    [branch] if (kind == 6.) return shipDisplay(i);
     // Two crossing trains of ripples on the ship's own pool. Keep both samples in the deck frame.
     [branch] if (kind == 5.) {
         const float t = frac(quenchFrame.cameraPos.w / 96.);
@@ -262,7 +329,12 @@ QuenchSurface shipSurface(QuenchSurfaceInput i) {
     } else if (kind == 3.) {
         // What shines on her at night, painted into a map: rows of windows, a promenade under its lamps.
         s.emissive *= shipBurns(i.custom.w, uint(quenchMaterial.params[0].y)) ? quenchMaterial.params[0].z : 0.;
-    } else if (kind == 4.) {
+    } else if (kind == 4. || kind == 7.) {
+        if (kind == 7.) {
+            s.roughness = quenchMaterial.surface.x;
+            s.metallic = quenchMaterial.surface.y;
+            s.emissive = quenchMaterial.emissive.rgb * quenchTexture1.Sample(quenchSampler1, i.uv).rgb;
+        }
 #if !QUENCH_SURFACE_HIT
         // Some of the cats share their dark enamel with the ceiling of the saloon. Show its underside as the light, satin lining it is.
         const float3 low = quenchMaterial.params[1].xyz, high = quenchMaterial.params[2].xyz;
