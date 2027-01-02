@@ -10,7 +10,7 @@ target_compile_definitions(cruiser_editor PRIVATE EDITOR_PROJECT_DIR="${CMAKE_CU
 target_link_libraries(cruiser_editor PRIVATE quench_main quench_render quench_physics quench_animation quench_ui)
 # The game's build compiles these shaders. The same names a second time would write over its files.
 get_target_property(game_sources cruiser SOURCES)
-foreach(shader IN ITEMS bay baywood bayshade baygrass canopy plants yard sand port)
+foreach(shader IN ITEMS bay baywood bayshade baygrass canopy plants yard sand port vehicle)
     set(compiled ${game_sources})
     list(FILTER compiled INCLUDE REGEX "/quench_shaders/demo_${shader}/.*\\.cpp$")
     if(NOT compiled)

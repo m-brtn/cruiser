@@ -16,6 +16,7 @@
 #include <demo_sand_shaders.h>
 #include <demo_yard_shaders.h>
 #include <demo_port_shaders.h>
+#include <demo_vehicle_shaders.h>
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -83,7 +84,7 @@ Result<void> Stage::init() {
 
     Scene& s = *m_scene;
     if (auto r = m_yard.load(s); !r) return r;
-    if (auto r = m_docks.load(s, m_portSurface); !r) return r;
+    if (auto r = m_docks.load(s, m_portSurface, surface(describe(sh::demo_vehicle, "vehicles"))); !r) return r;
     const auto aggregate = demo::roadMix(s);
     if (!aggregate) return Error{aggregate.error()};
     SceneAssetsSettings settings;

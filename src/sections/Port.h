@@ -23,8 +23,8 @@
 namespace demo::bay {
 class Port {
 public:
-    // surface: port.hlsl, for the glare of the flashing marks.
-    quench::Result<void> load(quench::render::Scene& scene, const SitePlan& plan, quench::render::SurfaceId surface);
+    // surface: port.hlsl, also for the glare of the flashing marks. vehicle: vehicle.hlsl
+    quench::Result<void> load(quench::render::Scene& scene, const SitePlan& plan, quench::render::SurfaceId surface, quench::render::SurfaceId vehicle);
     const std::string& folder() const { return m_site.folder; } // of its models
     void finish(quench::render::MaterialDesc& material, quench::render::SurfaceId surface, quench::render::SurfaceId moving) const;
     void update(quench::render::SceneAssets& assets, const Site::View& view);
@@ -91,6 +91,7 @@ private:
     std::map<std::string, float, std::less<>> m_relief;
     std::shared_ptr<PortNight> m_night; // the light of the steady lamps, where the place has it
     quench::render::TextureId m_field{};
+    quench::render::SurfaceId m_vehicle;
     std::vector<Face> m_berths;
     std::vector<Post> m_posts;
     std::vector<SitePlan::ShipBerth> m_shipBerths;
@@ -102,7 +103,7 @@ private:
 // All places that this build has from a plan.
 class Docks {
 public:
-    quench::Result<void> load(quench::render::Scene& scene, quench::render::SurfaceId surface);
+    quench::Result<void> load(quench::render::Scene& scene, quench::render::SurfaceId surface, quench::render::SurfaceId vehicle);
     // True if the model belongs to one of them.
     bool finish(std::string_view path, quench::render::MaterialDesc& material, quench::render::SurfaceId surface, quench::render::SurfaceId moving) const;
     std::span<Port> all() { return m_places; }

@@ -22,7 +22,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG c099d5c51a6ed9730ff820037532c07de894c2d3) # Quench 0.47.2 with marine rain, varied chop in a lee and distant surf
+    GIT_TAG 933743d37d7ec1097d37b4a2cbcf18ad81b60a99) # Quench 0.47.2 with marine rain, varied chop in a lee and surf in tongues
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen
@@ -523,6 +523,8 @@ quench_add_shaders(cruiser NAME demo_yard SOURCE shaders/yard.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment
             surface_local_shadows_fs:fragment surface_shadow_vs:vertex)
 quench_add_shaders(cruiser NAME demo_port SOURCE shaders/port.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_shaders(cruiser NAME demo_vehicle SOURCE shaders/vehicle.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_ships SOURCE shaders/ships.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
