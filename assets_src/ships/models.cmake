@@ -137,6 +137,14 @@ set(ship_models
     ships/ship-liner-club-lod1.glb
     ships/ship-liner-club-lod2.glb
     ships/ship-liner-club-lod3.glb
+    ships/ship-liner-dining-middle-lod0.glb
+    ships/ship-liner-dining-middle-lod1.glb
+    ships/ship-liner-dining-middle-lod2.glb
+    ships/ship-liner-dining-middle-lod3.glb
+    ships/ship-liner-dining-aft-lod0.glb
+    ships/ship-liner-dining-aft-lod1.glb
+    ships/ship-liner-dining-aft-lod2.glb
+    ships/ship-liner-dining-aft-lod3.glb
     ships/ship-hesperine-hull-at-sea-lod0.glb
     ships/ship-hesperine-hull-at-sea-lod1.glb
     ships/ship-hesperine-hull-at-sea-lod2.glb

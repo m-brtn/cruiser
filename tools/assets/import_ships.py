@@ -515,15 +515,16 @@ def from_tables(pack, catalog):
             light = lambda e, k: pack.index["fittings"][e["fittings"][k]]["lights"] if len(e.get("fittings", [])) > k else {}
             key, near, parts = "ship-" + slug(name), dict(levels=levels["near"]) if levels else {}, []
             room = data.get("room")
-            if room:
-                # The furniture is one shared mesh with its own four authored levels. Only the
-                # observer at the windows or in the room needs the turned arms and upholstery.
-                both.remove(room["member"])
+            # Keep the more detailed fittings by the eye on independent ranges. The room also carries
+            # an irradiance field that the other pieces on the open decks do not use.
+            furniture = ([room] if room else []) + data.get("furniture", [])
+            for item in furniture:
+                both.remove(item["member"])
             cuts = sections(pack, both) if length > 200 else {"": both}
             for word, members in cuts.items():
                 parts.append(dict(model=f"{key}-{word}" if word else key, members=members, lights={} if parts else light(sea, 0), **near))
-            if room:
-                parts.append(dict(model="ship-" + room["member"], members=[room["member"]], reach=room["reach"], levels=room["levels"]))
+            for item in furniture:
+                parts.append(dict(model="ship-" + item["member"], members=[item["member"]], reach=item["reach"], levels=item["levels"]))
             for end, e, other in (("sea", sea, port), ("port", port, sea)):
                 groups = {}
                 for m in e["members"]:
