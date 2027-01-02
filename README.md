@@ -2237,8 +2237,9 @@ the glass at rest, but for the edge of each flank. Under way the rain comes in b
 
 The Cay 172 has no wipers, as the real one. Her windscreen, the two windows to a side, the rear screen and the lights in the roof carry
 the water on [eight panes](src/sections/CayGlass.h). On the water it runs down, and the wing keeps the rain off the doors. As the engine runs up and she gathers
-speed, the streams break up and the drops run up the glass and out to the sides, with long tracks behind them. The faster she flies the finer are
-those that stay. On the side windows they run aft. Rain falls out of the base of the clouds: above it only their mist settles on the glass, and over the clouds
+speed, the streams break up and the drops run up the glass and out to the sides, with long tracks behind them. The faster she flies the more the wind spreads
+them over the glass into a film that hardly bends the view, and the fewer are left. They still stand as she lifts off, from some 100 knots on only faint traces
+remain. On the side windows they run aft. Rain falls out of the base of the clouds: above it only their mist settles on the glass, and over the clouds
 nothing does. Most of the water is off within ten seconds, some drops stay for a minute or more and dry in the end. Her paint, floats and struts wear the drops of
 [the shared system](#water-on-the-boats), her cabin stays dry.
 
@@ -2289,7 +2290,7 @@ These are simplifications and estimates:
 - The glass of the roof hatch of Squall 33 and of the sliding roof of Sport Cruiser has the sheet of [the shared system](#water-on-the-boats), which does not bend the view. The glass of the
   other boats keeps its standing drops.
 - On the Cay 172 the speed of the slipstream comes from the momentum of the propeller's disc. The share of the air that reaches the glass, the length
-  of the tracks, the wind at which a stream breaks up, the mist that settles in a cloud and how long the last drops stay are estimates.
+  of the tracks, the wind at which a stream breaks up, how far the speed spreads the drops and takes them off (`CayGlass::thins`), the mist that settles in a cloud and how long the last drops stay are estimates.
 - On a pane that is out of sight the time runs at a quarter, unless a sea is arriving or stands on it. The amount and the mixture of the drops stay
   the same, so nothing shows when the view turns there.
 - The audible range of the wipers is an estimate. Volume falls from 65 cm to silence at 7 m. The wettest blade sets

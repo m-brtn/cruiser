@@ -15,7 +15,7 @@ cbuffer Wet : QUENCH_UNIFORM(1) {
     float4 corners[2];
     float4 view;    // x: 1 over atlas height, y: broken sea, z: focal length in pixels, w: how much of it shows
     float4 sweep;   // m: the reach of the arm that swings the blade, where across the pane it swings from, how far a sea has run
-    float4 sheet;   // nodes across and up, the first of them
+    float4 sheet;   // nodes across and up, the first of them, how far the wind of a flight spreads the drops into a film
 };
 
 uint3 wetMix(uint3 v) { // pcg3d, Jarzynski and Olano 2020
@@ -31,6 +31,9 @@ uint3 wetMix(uint3 v) { // pcg3d, Jarzynski and Olano 2020
 }
 float3 wetRandom(int2 cell, uint n) { return float3(wetMix(uint3(asuint(cell), n)) & 0xffffffu) / 16777216.0; }
 
+// The same water spread out by the wind of a flight stands lower, and the lower it stands the less it bends the view.
+float wetFilm(float thins) { return lerp(1.0, 0.08, thins); }
+
 // A cap of water that meets the glass at 40 degrees, over a foot of radius 1. q: from its middle.
 float wetCap(float q) { return sqrt(max(2.4203 - q * q, 0.0)) - 1.19175; }
 
@@ -38,6 +41,7 @@ struct DropVaryings {
     float4 position : SV_Position;
     noperspective float2 at : TEXCOORD0;     // m from the head: along its way, across it
     nointerpolation float4 shape : TEXCOORD1; // m: its radius, its tail; what makes its outline its own, how the tail narrows
+    nointerpolation float film : TEXCOORD2;   // the share of its height that the wind leaves it
 };
 
 #if defined(QUENCH_ENTRY_drop_vs)
@@ -61,6 +65,7 @@ DropVaryings drop_vs(uint vertex : SV_VertexID) {
     o.position = float4(uv.x * 2.0 - 1.0, 1.0 - 2.0 * uv.y, 0.5, 1.0);
     o.at = at;
     o.shape = float4(d.place.z, d.place.w, d.way.z, d.way.w);
+    o.film = wetFilm(sheet.w);
     return o;
 }
 #endif
@@ -76,7 +81,7 @@ float2 drop_fs(DropVaryings v) : SV_Target0 {
         if (q >= 1.0) discard;
         const float packed_ = -v.shape.w - 1.0;
         const float high = lerp(floor(packed_ / 1000.0), fmod(packed_, 1000.0), saturate(back / tail)) / 500.0;
-        return float2(0.62 * 1e3 * wide * wetCap(q) * high, smoothstep(1.0, 0.8, q));
+        return float2(0.62 * 1e3 * wide * wetCap(q) * high * v.film, smoothstep(1.0, 0.8, q));
     }
     // Behind the head it draws out into a strip that thins.
     const float thin = lerp(1.0, saturate(1.0 - 0.6 * saturate(back / (1.6 * r)) - 0.2 * back / tail), v.shape.w);
@@ -89,7 +94,7 @@ float2 drop_fs(DropVaryings v) : SV_Target0 {
     if (q >= 1.0) discard;
     // Its own weight keeps a large one flat.
     const float ends = saturate(1.0 - back / (tail + r) * v.shape.w);
-    const float high = 1e3 * r * wetCap(q) * lerp(1.0, 0.45 * ends * ends, saturate(back / r) * v.shape.w);
+    const float high = v.film * 1e3 * r * wetCap(q) * lerp(1.0, 0.45 * ends * ends, saturate(back / r) * v.shape.w);
     return float2(high / (1.0 + 0.2 * high), smoothstep(1.0, 0.86, q) * lerp(1.0, ends, saturate(back / r) * v.shape.w));
 }
 #endif
@@ -137,7 +142,7 @@ float2 fine_fs(GlassVaryings v) : SV_Target0 {
     if (r < 0.00012) discard;
     const float q = length(at - float2(cell) - middle) * side / min(r, 0.0008);
     if (q >= 1.0) discard;
-    return float2(1e3 * r * wetCap(q), smoothstep(1.0, 0.7, q));
+    return float2(wetFilm(sheet.w) * 1e3 * r * wetCap(q), smoothstep(1.0, 0.7, q));
 }
 #endif
 

@@ -162,7 +162,8 @@ void flight(const BoatGlass& glass) {
     Field f;
     const V weight(0, -9.81f, 0);
     const auto step = [&](float seconds, CayGlass::Flow flow, float falls, float dries) {
-        WetPane::Air on{.dries = dries, .flies = true, .fastest = 1.6f + .02f * flow.air.z};
+        WetPane::Air on{.dries = dries, .flies = true, .fastest = 1.6f + .02f * flow.air.z,
+                        .thins = CayGlass::thins(flow.air.z)};
         on.rain = falls * CayGlass::exposed(f, CayGlass::Screen, pane, flow, weight);
         on.still = *pane.still, on.half = pane.half, on.field = &f;
         for (int i = 0; i < int(seconds * 60.f); ++i) water.step(1.f / 60.f, on);
@@ -206,6 +207,32 @@ void flight(const BoatGlass& glass) {
     check(remaining == 0 || remaining < fiveMinutes, "the last beads keep drying", remaining);
     check(remaining < .01 * wet, "less than 1% remains after 5 min 30 s", remaining / wet);
 }
+
+// The faster she flies through the same rain, the fewer drops stand on her windscreen and the less water there is in them.
+void speeds(const BoatGlass& glass) {
+    const auto& pane = glass.panes[CayGlass::Screen];
+    Field f;
+    std::size_t drops = 100000;
+    double wet = 1e9;
+    float flat = -1.f;
+    for (const float fast : {15.f, 27.f, 39.f, 51.f, 63.f}) {
+        WetPane water{std::span<const P>(pane.bent->outline), 1};
+        WetPane::Air on{.dries = .02f, .flies = true, .fastest = 1.6f + .02f * fast, .thins = CayGlass::thins(fast)};
+        on.rain = .0045f * CayGlass::exposed(f, CayGlass::Screen, pane, {.air = {0, 0, fast}, .wash = 5}, V(0, -9.81f, 0));
+        on.still = *pane.still, on.half = pane.half, on.field = &f;
+        for (int i = 0; i < 15 * 60; ++i) water.step(1.f / 60.f, on);
+        std::cout << fast << " m/s: " << water.drops().size() << " drops, " << water.water() << " mm3, spread " << on.thins << '\n';
+        // Up to some 40 m/s the pane is as full as it gets.
+        check(water.drops().size() < drops || water.drops().size() > WetPane::most * 97 / 100, "fewer drops the faster she flies",
+              double(water.drops().size()));
+        check(water.water() < wet, "and less water", water.water());
+        check(on.thins > flat, "that lies flatter", on.thins);
+        check(std::abs(water.landed() - water.drained() - water.dried() - water.water()) < 1e-3 * water.landed() + 1., "it adds up",
+              water.landed() - water.drained() - water.dried() - water.water());
+        drops = water.drops().size(), wet = water.water(), flat = on.thins;
+    }
+    check(drops > 20 && drops < WetPane::most / 20, "few still stand at full speed", double(drops));
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -215,6 +242,7 @@ int main(int argc, char** argv) {
     inTheModel(glass, argv[1]);
     air(glass);
     flight(glass);
+    speeds(glass);
     if (failures) std::cerr << failures << " failed\n";
     return failures != 0;
 }
