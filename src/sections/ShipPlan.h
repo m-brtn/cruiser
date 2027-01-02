@@ -3,6 +3,7 @@
 // The large ships of the bay as tools/assets/import_ships.py writes them (ships/ships.txt). Metres and degrees in the frame of each ship:
 // X to starboard, Y up from the mean water, Z aft, the origin amidships. This file only reads them: Ships.h puts them on the water,
 // ShipMotion.h floats them and ShipLines.h makes them fast.
+#include "ShipControl.h"
 #include "ShipLamps.h"
 #include "ShipMast.h"
 #include "ShipRoof.h"
@@ -27,7 +28,7 @@ struct ShipPlan {
     // What turns (degrees) or slides (metres): a crane, a ramp, a scanner. One rest for each state. A shaft turns as she makes way, and
     // a rudder lies over as she turns.
     struct Joint {
-        enum class Way { Turn, Slide, Shaft, Helm, Wipe, Cover, Scanner, Cups, Vane };
+        enum class Way { Turn, Slide, Shaft, Helm, Wipe, Cover, Scanner, Cups, Vane, Control };
         std::string name;
         int parent = -1;
         Way way = Way::Turn;
@@ -37,6 +38,7 @@ struct ShipPlan {
         ShipWiper wiper;
         ShipRoof::Leaf cover;
         ShipMast mast;
+        ShipControl control;
         bool beyondHull() const { return way == Way::Cover || way == Way::Scanner; }
     };
     struct Place {

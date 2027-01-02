@@ -33,6 +33,44 @@ std::string read(const char* path) {
     return {std::istreambuf_iterator<char>(file), {}};
 }
 
+void bridgeControls(const ShipPlan& plan) {
+    using Way = ShipPlan::Joint::Way;
+    for (const auto& h : plan.hulls) {
+        if (h.kind != "liner") continue;
+        int n = 0;
+        for (const auto& j : h.joints) {
+            if (j.way != Way::Control) continue;
+            const auto& c = j.control;
+            check(c.valid(), "valid travel on the control");
+            if (c.rudder >= 0) continue;
+            ++n;
+            check(c.order(0) == 0 && c.order(.01f) > 20.f, "the telegraph engages at the first detent");
+            check(c.order(-6.f) == -34.5f && c.order(24.f) == 78.f && c.order(-50.f) == -78.f, "both directions and hard stops");
+            for (float tick : {1.f/30, 1.f/60, 1.f/120}) {
+                float a = -78.f;
+                for (int k = 0; k < int(1.6f/tick); ++k) {
+                    const float b = c.advance(a, 24.f, tick);
+                    check(b >= a && b <= 78.f && b-a <= c.rate*tick+.00001f, "a reversal follows the rate of the grip");
+                    a = b;
+                }
+                check(a == 78.f && c.advance(a, 0, 0) == a, "a lever reaches its stop and pauses");
+            }
+        }
+        check(n == 3, "one pair of power handles at the main console and one on each wing", n);
+    }
+    const auto text = read(ASSETS "/ships/ships.txt");
+    const std::string drive = "78 20 24 115 64 -";
+    auto where = text.find(drive);
+    check(where != std::string::npos, "installed telegraph drive");
+    if (where != std::string::npos)
+        for (const char* row : {"78 80 24 115 64 -", "0 0 24 115 64 -", "78 0 0 115 64 -", "78 0 24 0 64 -",
+                                "78 20 24 115 0 -", "78 0 24 115 64 scanner-1", "78 0 24 115 64 absent"}) {
+            auto broken = text;
+            broken.replace(where, drive.size(), row);
+            check(!ShipPlan::parse(broken), "bad bridge drive rejected");
+        }
+}
+
 void repeaters() {
     ShipDisplay r;
     r.contact({1, 0}, {0, -1});
@@ -527,6 +565,7 @@ int main() {
     poolRoof(ships);
     mastDrives(ships);
     repeaters();
+    bridgeControls(ships);
     berths();
     rope();
     quay("catamaran", 24, 8, 1.9f, 4, 4);

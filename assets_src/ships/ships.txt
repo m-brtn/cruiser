@@ -2,6 +2,7 @@
 # Metres and degrees in the frame of each ship: X to starboard, Y up from the mean water, Z aft, the origin amidships.
 relief 0.7 Liner / Canopy
 relief 0.75 Liner / Colours
+relief 0.44 Liner / Control case
 relief 0.55 Liner / Court Marks
 relief 0.18 Liner / Deck
 relief 0.5 Liner / Elevation glass
@@ -692,6 +693,9 @@ joint scanner-2 - scanner -1.698 47.687 -44.66 0 -1 0 30 0 0 0 1.65 1.22 0 466
 joint scanner-3 - scanner 0 45.116 -46.64 0 -1 0 23.5 0 0 0 2.2 1.44 0 555
 joint wind-vane - vane 0.984 52.21 -44 0 1 0 0 0 0 0 0.47 0.73 0.8 43
 joint wind-cups - cups 0.984 52.012 -44 0 1 0 31.20685 0 0 0 0.47 0.73 0.8 43
+joint power-port - control -17.42946 27.9716 -84.06254 -0.24192 0 0.9703 0 0 0 0 78 20 24 115 64 -
+joint power-main - control 2.75955 27.9716 -87.36099 -0.98769 0 -0.15643 0 0 0 0 78 20 24 115 64 -
+joint power-starboard - control 17.61961 27.9716 -83.29989 -0.24192 0 -0.9703 0 0 0 0 78 20 24 115 64 -
 part ship-hesperine-hull-fore spa - - 54 190 620 0 -20.18 -7.9 -135 20.18 38.414 -33.331  0 0 0 0 0
 part ship-hesperine-hull-middle spa - - 54 190 620 0 -17.475 -7.9 -131.73357 17.475 52.616 133.20351  0 0 0 0 0
 part ship-hesperine-hull-aft spa - - 54 190 620 0 -17.475 -7.9 39.2 17.475 53.426 135  0 0 0 0 0
@@ -984,6 +988,9 @@ part ship-liner-scanner-2 spa scanner-2 - 28 74 158 466 -2.60437 47.541 -45.7075
 part ship-liner-scanner-3 spa scanner-3 - 28 74 158 555 -1.95481 44.856 -47.91584 1.95481 45.296 -45.36416  0 0 0 0 0
 part ship-liner-wind-vane spa wind-vane - 5 14 27 43 0.957 52.129 -44.154 1.011 52.291 -43.801  0 0 0 0 0
 part ship-liner-wind-cups spa wind-cups - 5 14 27 43 0.89952 51.974 -44.12674 1.124 52.05 -43.87645  0 0 0 0 0
+part ship-liner-telegraph-port spa power-port - 5 14 31 64 -17.4543 27.9606 -84.12273 -17.40462 28.0662 -84.00233  0 0 0 0 0
+part ship-liner-telegraph-main spa power-main - 5 14 31 64 2.69914 27.9606 -87.38101 2.81995 28.0662 -87.34097  0 0 0 0 0
+part ship-liner-telegraph-starboard spa power-starboard - 5 14 31 64 17.59477 27.9606 -83.36008 17.64445 28.0662 -83.23969  0 0 0 0 0
 part ship-hesperine-hull-bridge p - - 10.5 36.8 120.1 330 -0.755 -0.9436 -5 0.755 1.02859 0.15  -21.046 3.86 -25.1 -90 0
 part ship-liner-brow p - - 13.2 46.3 151 330 -0.71291 0 -7.40979 0.71292 1.84275 0.13  -23.472 2.5 50.5 -90 0
 part ship-liner-lights pan - - 81 285 930 6000 -0.1305 17.41674 -134.061 0.1305 52.74326 133.1712  0 0 0 0 0

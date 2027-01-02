@@ -149,8 +149,8 @@ public:
     // Puts ships into the berths of a port and takes away who lay there. ShipBerths.h says what `who` may be: all, none, names of berths.
     // No ship comes where one of the boats lies. False if nobody can lie so, and then nothing has changed.
     bool dock(quench::render::SceneAssets& assets, Port& port, std::string_view who, std::span<const Plate> boats = {});
-    // ship_state sea|port|anchor and ship_speed <knots>, each for all that lie at a berth or for one: ro-ro-crag=sea. A ship that gets way
-    // on her leaves her berth and keeps her course.
+    // ship_state sea|port|anchor, ship_speed <knots> and ship_turn <degrees per minute to starboard>.
+    // Each applies to all berthed ships or to a named ship. Nonzero speed or turn releases her from the quay.
     bool set(quench::render::SceneAssets& assets, std::string_view name, std::string_view value);
 
     void show(quench::render::SceneAssets& assets, Ship& ship, bool present);

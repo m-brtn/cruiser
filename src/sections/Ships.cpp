@@ -210,7 +210,10 @@ void Ships::dress(std::string_view path, MaterialDesc& m, SurfaceId cloth) const
     std::size_t field = 0;
     if (found != m_hullOf.end()) {
         const auto& rooms = m_plan.hulls[found->second].rooms;
-        auto at = std::ranges::find(rooms, found->first, &ShipPlan::Room::model);
+        // A lever has its own moving mesh. Its pivot stays inside the same bridge field as the panel.
+        const bool handle = name == "Liner / Power handle";
+        auto at = handle ? std::ranges::find(rooms, Circuit::Bridge, &ShipPlan::Room::circuit)
+                         : std::ranges::find(rooms, found->first, &ShipPlan::Room::model);
         if (at == rooms.end()) at = std::ranges::find(rooms, std::string_view{}, &ShipPlan::Room::model);
         if (at != rooms.end()) {
             room = &*at;
@@ -498,13 +501,13 @@ bool Ships::set(SceneAssets& assets, std::string_view name, std::string_view val
         if (state == State::Anchor && value != "anchor") return false;
         return each([&](Ship& ship) { enter(ship, state); });
     }
-    if (name != "ship_speed") return false;
+    if (name != "ship_speed" && name != "ship_turn") return false;
     const auto number = parseFloat(value);
-    if (!number) return false;
-    const float knots = *number;
+    if (!number || !std::isfinite(*number)) return false;
     return each([&](Ship& ship) {
-        ship.speed = .514444f * knots;
-        if (knots == 0) return;
+        if (name == "ship_speed") ship.speed = .514444f * *number;
+        else ship.turning = -glm::radians(*number / 60.f); // degrees per minute to starboard
+        if (*number == 0.f) return;
         if (ship.berth >= 0) m_port->call(std::size_t(std::exchange(ship.berth, -1)), false);
         enter(ship, State::Sea);
     });
@@ -645,6 +648,10 @@ bool Ships::turn(Ship& ship, const View& view) {
                 ship.turned[k] = j.way == Way::Vane ? j.mast.vane(was, *apparent, dt)
                                                     : j.mast.cups(ship.phase[k], was, j.spin, glm::length(*apparent), dt);
             }
+        } else if (j.way == Way::Control) {
+            const auto& c = j.control;
+            const float command = c.rudder < 0 ? ship.speed / .514444f : ship.turned[std::size_t(c.rudder)];
+            ship.turned[k] = !first && near ? c.advance(was, command, dt) : c.order(command);
         } else if (spin != 0)
             ship.turned[k] = near ? std::remainder(was + 6.f * spin * dt, 360.f) : was;
         else if (first || !near)
@@ -1152,6 +1159,13 @@ std::optional<double> Ships::value(std::string_view name) const {
     if (what == "roof") {
         for (const auto& j : ship->hull->joints)
             if (j.way == ShipPlan::Joint::Way::Cover) return ship->roof.opening(j.cover.ramp);
+        return {};
+    }
+    if (what == "lever" || what == "wheel") {
+        for (std::size_t k = 0; k < ship->turned.size(); ++k) {
+            const auto& j = ship->hull->joints[k];
+            if (j.way == ShipPlan::Joint::Way::Control && (j.control.rudder < 0) == (what == "lever")) return ship->turned[k];
+        }
         return {};
     }
     if (what == "sweep" || what == "rpm" || what == "rudder" || what == "targets") {

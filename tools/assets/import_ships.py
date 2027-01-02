@@ -475,13 +475,17 @@ def from_tables(pack, catalog):
         # What moves by itself: one or more members that are the same in every state. The rest waits in its place for a ship that works.
         joints, hangs = {}, {}
         for name, r in rig.items():
-            own = "rpm" in r or "rudder" in name or "stroke" in r or "cover" in r
+            own = "rpm" in r or "rudder" in name or "stroke" in r or "cover" in r or "control" in r
             if not own and all(other.get("parent") != name or "rpm" not in other for other in rig.values()):
                 continue
             j = dict(pivot=r["pivot"], axis=r["axis"])
             if "parent" in r:
                 j["parent"] = slug(r["parent"])
-            if "stroke" in r:
+            if "control" in r:
+                helm = r["control"]
+                j.update(way="control", levels=r["levels"], reads="-" if helm == "speed" else slug(helm),
+                         drive=[r["range"][1], r["detent"], speed if helm == "speed" else r["full"], r["rate"], r["reach"]])
+            elif "stroke" in r:
                 j.update(way="wipe", drive=[r[k] for k in ("stroke", "speed", "ramp", "reach")], levels=r["levels"])
             elif "cover" in r:
                 j.update(way="cover", drive=[r[k] for k in ("cover", "duration", "ramp", "reach")], levels=r["levels"])
@@ -554,7 +558,7 @@ def from_tables(pack, catalog):
                     parts.append(dict(model=f"{key}-{word}", members=own, lights=light(e, 1), when=list(when), **near))
             for member, joint in hangs.items():
                 motion = joints[joint]
-                if motion.get("way") in ("wipe", "cover", "scanner", "cups", "vane"):
+                if motion.get("way") in ("wipe", "cover", "scanner", "cups", "vane", "control"):
                     parts.append(dict(model="ship-" + member, members=[member], joint=joint, reach=motion["drive"][-1], levels=motion["levels"]))
                     continue
                 largest = max(c["hi"][k] - c["lo"][k] for p in pack.index["meshes"][member] for c in p["lods"] if c for k in range(3))
@@ -806,6 +810,8 @@ class Fleet:
                            f"{numbers([j.get('sea', 0), j.get('port', 0), j.get('anchor', j.get('sea', 0))])}")
                 if "drive" in j:
                     out[-1] += " " + numbers(j["drive"])
+                if "reads" in j:
+                    out[-1] += " " + j["reads"]
             out += [self.part(p, joints, id_) for p in parts]
             if not h.get("boxes"):
                 self.fault(f"{id_}: no contact boxes")

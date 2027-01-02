@@ -146,7 +146,7 @@ quench::Result<ShipPlan> ShipPlan::parse(std::string_view text) {
             if (!(line >> j.name) || !joint(line, h.joints, j.parent) || !(line >> way >> j.pivot >> j.axis >> j.spin >> j.rest[0] >> j.rest[1] >> j.rest[2]) ||
                 j.axis == glm::vec3(0))
                 return wrong("not a joint, or its parent comes later");
-            const int kind = among(std::array<std::string_view, 9>{"turn", "slide", "shaft", "helm", "wipe", "cover", "scanner", "cups", "vane"}, way);
+            const int kind = among(std::array<std::string_view, 10>{"turn", "slide", "shaft", "helm", "wipe", "cover", "scanner", "cups", "vane", "control"}, way);
             if (kind < 0) return wrong("moves in no known way");
             j.way = Joint::Way(kind);
             if (j.way == Joint::Way::Wipe) {
@@ -165,6 +165,12 @@ quench::Result<ShipPlan> ShipPlan::parse(std::string_view text) {
                 auto& m = j.mast;
                 if (!(line >> m.runUp >> m.coast >> m.threshold >> m.reach) || !m.valid() || (j.way != Joint::Way::Vane && j.spin <= 0))
                     return wrong("not a mast drive");
+            }
+            if (j.way == Joint::Way::Control) {
+                auto& c = j.control;
+                if (!(line >> c.limit >> c.clutch >> c.full >> c.rate >> c.reach) || !joint(line, h.joints, c.rudder) ||
+                    !c.valid() || (c.rudder >= 0 && h.joints[std::size_t(c.rudder)].way != Joint::Way::Helm))
+                    return wrong("not a bridge control");
             }
             j.axis = glm::normalize(j.axis);
             h.joints.push_back(std::move(j));

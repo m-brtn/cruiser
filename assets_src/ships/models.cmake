@@ -413,6 +413,18 @@ set(ship_models
     ships/ship-liner-wind-cups-lod1.glb
     ships/ship-liner-wind-cups-lod2.glb
     ships/ship-liner-wind-cups-lod3.glb
+    ships/ship-liner-telegraph-port-lod0.glb
+    ships/ship-liner-telegraph-port-lod1.glb
+    ships/ship-liner-telegraph-port-lod2.glb
+    ships/ship-liner-telegraph-port-lod3.glb
+    ships/ship-liner-telegraph-main-lod0.glb
+    ships/ship-liner-telegraph-main-lod1.glb
+    ships/ship-liner-telegraph-main-lod2.glb
+    ships/ship-liner-telegraph-main-lod3.glb
+    ships/ship-liner-telegraph-starboard-lod0.glb
+    ships/ship-liner-telegraph-starboard-lod1.glb
+    ships/ship-liner-telegraph-starboard-lod2.glb
+    ships/ship-liner-telegraph-starboard-lod3.glb
     ships/ship-hesperine-hull-bridge-lod0.glb
     ships/ship-hesperine-hull-bridge-lod1.glb
     ships/ship-hesperine-hull-bridge-lod2.glb
