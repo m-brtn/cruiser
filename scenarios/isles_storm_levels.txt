@@ -1,0 +1,57 @@
+# One moment of a storm in the great bay at every level of the water. Performance may save on reflections and on the light
+# under water, but the waves that a boat has to cross stay. Compare the crest in front of the eye and the middle distance.
+# At the helm the level comes from the menu, so the choices are given as its file keeps them: the second digit is the water.
+section isles
+set warm_engines 1
+windows off
+set cruise squall
+set quality medium
+set sky storm
+set time_of_day 14
+set boat_x -1720
+set boat_z -2750
+set boat_yaw 64
+set follow 1
+set helm_hud 0
+set rider_view 1
+until assets_loading == 0 60
+until bay_ready == 1 60
+down W
+set boat_way 12
+wait 4
+up W
+expect significant_height > 2
+set freeze 1
+wait .3
+set helm_graphics 30010000d
+wait .3
+expect water == 1
+expect water_modes == 128
+expect water_triangles > 100000
+expect water_reflection_steps == 0
+expect water_caustics == 0
+capture helm_low.png
+set helm_graphics 31010000d
+wait .3
+expect water == 2
+expect water_modes == 128
+capture helm_medium.png
+# At the height of a driver's eyes beside her, then from the air.
+set drone -1640,3.5,-2790,64,0,50
+set helm_graphics 30010000d
+wait .3
+capture deck_low.png
+set helm_graphics 31010000d
+wait .3
+capture deck_medium.png
+set helm_graphics 32010000d
+wait .3
+expect water == 3
+capture deck_high.png
+set drone -1640,90,-2790,64,-18,50
+wait .3
+capture air_high.png
+set helm_graphics 30010000d
+wait .3
+capture air_low.png
+quit

@@ -22,7 +22,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 933743d37d7ec1097d37b4a2cbcf18ad81b60a99) # Quench 0.47.2 with marine rain, varied chop in a lee and surf in tongues
+    GIT_TAG 2012fd0084159f7216efe5b4d02c0a6d5908941c) # Quench 0.47.2 with marine rain, varied chop in a lee, surf in tongues and every wave on Low
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen
@@ -1056,7 +1056,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     if(EXISTS "${CRUISER_PORT}/harbour/harbour.txt")
         set(harbour_views isles_lee isles_surf)
     endif()
-    foreach(view isles_squall isles_slam isles_glass_surge isles_glass_storm isles_free_flight isles_summits isles_traffic
+    foreach(view isles_squall isles_slam isles_storm_levels isles_glass_surge isles_glass_storm isles_free_flight isles_summits isles_traffic
                  isles_helm_chart isles_port isles_port_bed isles_port_night isles_port_horizon isles_port_contacts
                  isles_port_mooring isles_port_chart ${ship_views}
                  isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch

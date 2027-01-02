@@ -1860,7 +1860,9 @@ to **SSR** before the first frame to avoid a startup crash on iPhone. On desktop
 needs a Quench build with `waterRayReflections` and a ray-capable backend.
 It can show the hidden side of the hull and pier in nearby waves. Distant water keeps SSR.
 The **RT water** badge beside FPS indicates the pass ran. Ray shadows are independent.
-Low water always shows the sky alone.
+Low water always shows the sky alone. Its waves are those of Medium, so a boat on Performance meets
+the crests that the player sees. [isles_storm_levels](scenarios/isles_storm_levels.txt) takes one moment of a
+storm at every level. `water_modes` is 128 on Low and Medium and 256 on High.
 
 The game enables the open-sea reflection filter when the Quench checkout
 supports it. Short waves still change brightness inside a reflected hull.
