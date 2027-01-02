@@ -241,6 +241,14 @@ set(ship_models
     ships/ship-liner-searchlight-463-lod1.glb
     ships/ship-liner-searchlight-463-lod2.glb
     ships/ship-liner-searchlight-463-lod3.glb
+    ships/ship-liner-radar-gearbox-x-lod0.glb
+    ships/ship-liner-radar-gearbox-x-lod1.glb
+    ships/ship-liner-radar-gearbox-x-lod2.glb
+    ships/ship-liner-radar-gearbox-x-lod3.glb
+    ships/ship-liner-radar-gearbox-s-lod0.glb
+    ships/ship-liner-radar-gearbox-s-lod1.glb
+    ships/ship-liner-radar-gearbox-s-lod2.glb
+    ships/ship-liner-radar-gearbox-s-lod3.glb
     ships/ship-liner-wind-head-lod0.glb
     ships/ship-liner-wind-head-lod1.glb
     ships/ship-liner-wind-head-lod2.glb

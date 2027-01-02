@@ -315,6 +315,29 @@ void mastDrives(const ShipPlan& ships) {
                       part->low == housing->low && part->high == housing->high,
                   "both rotors and their common support share one switching box");
         }
+        // The fixed drive must stay under each moving array until the whole ship carries its pedestal.
+        for (const bool large : {false, true}) {
+            const auto gearbox = std::ranges::find(h.parts, large ? "ship-liner-radar-gearbox-s" : "ship-liner-radar-gearbox-x", &ShipPlan::Part::model);
+            check(gearbox != h.parts.end(), "a catalogue drive for each band");
+            if (gearbox == h.parts.end()) continue;
+            check(gearbox->joint == -1 && gearbox->reach == 0.f && gearbox->places.size() == (large ? 1u : 2u),
+                  "fixed radar drives share both X positions and stay through the hull handover");
+            for (const auto& place : gearbox->places) {
+                const auto pivot = place.at + glm::vec3(0, large ? .537f : .373f, 0);
+                const auto array = std::ranges::find_if(h.parts, [&](const auto& p) {
+                    if (p.joint < 0) return false;
+                    const auto& j = h.joints[std::size_t(p.joint)];
+                    return j.way == Way::Scanner && j.spin == (large ? 23.5f : 30.f) && glm::distance(pivot, j.pivot) < .00002f;
+                });
+                check(array != h.parts.end(), "catalogue spindle under the right scanner");
+                if (array == h.parts.end()) continue;
+                check(std::abs(gearbox->high.y + place.at.y - array->low.y) < .00003f, "bearing and rotating flange meet");
+                check(std::abs(glm::degrees(place.yaw) - 90.f) < .0001f && place.pitch == 0.f && gearbox->when == array->when,
+                      "longitudinal gearbox at berth, at anchor and at sea");
+                check(gearbox->levels == std::array<float, 3>{7, 22, 60} && array->levels == std::array<float, 3>{10, 32, 112},
+                      "drive details yield to the larger array");
+            }
+        }
         for (const auto& j : h.joints) {
             const auto& d = j.mast;
             if (j.way == Way::Scanner) {

@@ -85,3 +85,9 @@ The [wind sensor](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Boats/Lin
 uses `wind-sensor-base`, `cup-anemometer` and `wind-vane` from the Saltwind catalogue at all
 four levels. See the [instrument notes](../../devlog/2027-01-02-liner.md#mast-instruments)
 for the dimensions, photograph and estimated calibration.
+
+Saltwind built both [radar units](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Boats/Liner/Radar.blend)
+and the original finishes. The fixed `radar-gearbox-x` and `radar-gearbox-s` sit under
+`radar-array-x` and `radar-array-s`, which include `radar-carrier-x` and `radar-carrier-s`.
+See [Radar drives](../../devlog/2027-01-02-liner.md#radar-drives) for the service manual,
+photographs and estimated details.

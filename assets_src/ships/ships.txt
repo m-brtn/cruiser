@@ -954,6 +954,8 @@ part ship-liner-baltic-3 spa - - 13 34 74 165 -0.37601 0 -1.021 0.37601 1.005 0.
 part ship-liner-baltic-4 spa - - 13 34 74 165 -0.37601 0 -1.021 0.37601 1.005 0.988  10.23223 26.77 18.3975 -91.36813 0  -13.19164 30 63.42558 -88.3694 0
 part ship-liner-thrust-meters spa - - 5 14 31 64 -17.73332 27.9492 -87.5917 17.51946 27.9492 -83.18377  0 0 0 0 0
 part ship-liner-searchlight-463 spa - - 5 14 34 190 -0.28051 0 -0.3 0.28051 1.01569 0.31434  17.8 30.015 -83.373 0 0  -17.8 30.015 -83.373 0 0
+part ship-liner-radar-gearbox-x spa - - 7 22 60 0 -0.1545 0 -0.101 0.25386 0.247 0.1876  1.698 47.782 -44.66 90 0  -1.698 47.314 -44.66 90 0
+part ship-liner-radar-gearbox-s spa - - 7 22 60 0 -0.35 0 -0.1937 0.35 0.277 0.1937  0 44.579 -46.64 90 0
 part ship-liner-wind-head spa - - 5 14 27 43 0.822 51.827 -44.162 1.146 52.347 -43.838  0 0 0 0 0
 part ship-hesperine-hull-at-sea s - - 54 190 620 0 -20.42427 -10.05096 -17.4 20.42427 -6.12955 -14.5  0 0 0 0 0
 part ship-liner-rudder-starboard spa rudder-starboard - 12.3 43.1 140.7 70 5.47566 -7.10178 124.93 6.32434 -0.4 129.55  0 0 0 0 0
@@ -995,9 +997,9 @@ part ship-liner-wiper-d10 spa wiper-d10 - 16 38 58 70 16.95274 27.59061 -87.2367
 part ship-liner-wiper-e01 spa wiper-e01 - 16 38 58 70 18.25845 27.59061 -86.46551 18.84943 29.18956 -86.0263  0 0 0 0 0
 part ship-liner-wiper-e02 spa wiper-e02 - 16 38 58 70 19.05233 27.59061 -84.76006 19.72612 29.18956 -84.64205  0 0 0 0 0
 part ship-liner-wiper-e03 spa wiper-e03 - 16 38 58 70 19.05233 27.59061 -83.35436 19.72612 29.18956 -83.23636  0 0 0 0 0
-part ship-liner-scanner-1 spa scanner-1 - 28 74 158 466 1.16951 48.009 -45.90578 2.22649 48.235 -43.41422  0 0 0 0 0
-part ship-liner-scanner-2 spa scanner-2 - 28 74 158 466 -2.60437 47.541 -45.70755 -0.79163 47.767 -43.61246  0 0 0 0 0
-part ship-liner-scanner-3 spa scanner-3 - 28 74 158 555 -1.95481 44.856 -47.91584 1.95481 45.296 -45.36416  0 0 0 0 0
+part ship-liner-scanner-1 spa scanner-1 - 10 32 112 466 1.16951 48.029 -45.90578 2.22649 48.235 -43.41422  0 0 0 0 0
+part ship-liner-scanner-2 spa scanner-2 - 10 32 112 466 -2.60437 47.561 -45.70755 -0.79163 47.767 -43.61246  0 0 0 0 0
+part ship-liner-scanner-3 spa scanner-3 - 10 32 112 555 -1.95481 44.856 -47.91584 1.95481 45.296 -45.36416  0 0 0 0 0
 part ship-liner-wind-vane spa wind-vane - 5 14 27 43 0.822 51.827 -44.162 1.146 52.347 -43.838  0 0 0 0 0
 part ship-liner-wind-cups spa wind-cups - 5 14 27 43 0.822 51.827 -44.162 1.146 52.347 -43.838  0 0 0 0 0
 part ship-liner-handwheel spa follow-up - 5 14 31 64 -0.1155 27.86633 -87.49205 0.1155 28.03222 -87.30267  0 0 0 0 0
