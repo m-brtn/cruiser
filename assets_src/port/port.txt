@@ -2789,41 +2789,49 @@ part port-road-tractor-door 177.229 2.5 -267.384 150.818 2.493 2.691 5.884 0 0.5
 part port-road-tractor-name-tern 177.229 2.5 -267.384 150.818 2.474 1.731 6.239 0 0.55 400 sheds
 part port-plate-t5120 178.799 3.156 -270.197 150.818 0.52 0.055 0.01 0 0.25 70 sheds
 part port-plate-t5120 175.943 3.098 -265.082 330.818 0.52 0.055 0.01 0 0.25 70 sheds
-part port-skeletal-trailer 173.954 2.5 -261.799 149.318 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-up 173.954 2.5 -261.799 149.318 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c1186 170.799 3.165 -256.482 329.318 0.46 0.055 0.01 0 0.25 70 sheds
+part port-trailer-lines 173.954 2.5 -261.799 149.318 0.59 1.86 14.91 0 0.55 250 sheds
+part port-skeletal-trailer 173.954 2.5 -261.799 149.318 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-up 173.954 2.5 -261.799 149.318 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 173.954 2.5 -261.799 149.318 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.028 0.08 0.19
+part port-plate-t1846 170.798 3.165 -256.481 329.318 0.52 0.055 0.01 0 0.25 70 sheds
 part port-box-leased-b 173.954 4.035 -261.799 59.318 12.268 2.591 2.438 0 0.95 5000 sheds 0.92 0.9 0.88
-part port-truck-rigid 180.05 2.5 -264.266 148.818 2.812 2.66 7.981 0 0.502 5145.248 sheds 0.93 0.925 0.911
-part port-plate-c0752 182.082 2.93 -267.624 148.818 0.46 0.055 0.01 0 0.25 70 sheds
-part port-plate-c0752 177.81 3.44 -261.145 328.818 0.46 0.055 0.01 0 0.25 70 sheds
+part port-truck-rigid 180.05 2.5 -264.266 148.818 3.287 3.116 8.199 0 0.55 5197.364 sheds
+part port-truck-rigid-paint 180.05 2.5 -264.266 148.818 2.496 2.942 7.918 0 0.55 1622.14 sheds 0.804 0.803 0.78
+part port-plate-t7733 182.152 3.156 -267.74 148.818 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t7733 178.058 3.098 -260.975 328.818 0.52 0.055 0.01 0 0.25 70 sheds
 part port-road-tractor 190.739 2.5 -266.778 149.518 3.287 3.116 6.519 0 0.55 3849.134 sheds
 part port-road-tractor-paint 190.739 2.5 -266.778 149.518 2.496 2.942 6.238 0 0.55 1622.14 sheds 0.842 0.774 0.592
 part port-road-tractor-bumper 190.739 2.5 -266.778 149.518 2.499 0.933 6.437 0 0.55 1624.053 sheds 0.842 0.774 0.592
 part port-road-tractor-strip 190.739 2.5 -266.778 149.518 1.995 2.67 5.876 0 0.55 400 sheds
-part port-plate-t1846 192.373 3.156 -269.554 149.518 0.52 0.055 0.01 0 0.25 70 sheds
-part port-plate-t1846 189.401 3.098 -264.506 329.518 0.52 0.055 0.01 0 0.25 70 sheds
-part port-skeletal-trailer 187.533 2.5 -261.153 150.518 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-up 187.533 2.5 -261.153 150.518 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c4409 184.49 3.165 -255.77 330.518 0.46 0.055 0.01 0 0.25 70 sheds
+part port-plate-t0295 192.373 3.156 -269.554 149.518 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t0295 189.401 3.098 -264.506 329.518 0.52 0.055 0.01 0 0.25 70 sheds
+part port-trailer-lines 187.533 2.5 -261.153 150.518 0.59 1.86 14.91 0 0.55 250 sheds
+part port-skeletal-trailer 187.533 2.5 -261.153 150.518 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-up 187.533 2.5 -261.153 150.518 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 187.533 2.5 -261.153 150.518 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.15 0.155 0.16
+part port-plate-t4461 184.49 3.165 -255.77 330.518 0.52 0.055 0.01 0 0.25 70 sheds
 part port-road-tractor 196.531 2.5 -260.801 152.018 3.287 3.116 6.519 0 0.55 3849.134 sheds
 part port-road-tractor-paint 196.531 2.5 -260.801 152.018 2.496 2.942 6.238 0 0.55 1622.14 sheds 0.504 0.084 0.056
 part port-road-tractor-beacons 196.531 2.5 -260.801 152.018 2.088 3.322 4.82 0 0.55 400 sheds
 part port-road-tractor-strip 196.531 2.5 -260.801 152.018 1.995 2.67 5.876 0 0.55 400 sheds
 part port-road-tractor-name-ridgeway 196.531 2.5 -260.801 152.018 2.474 1.731 6.239 0 0.55 400 sheds
-part port-plate-t7733 198.042 3.156 -263.646 152.018 0.52 0.055 0.01 0 0.25 70 sheds
-part port-plate-t7733 195.294 3.098 -258.473 332.018 0.52 0.055 0.01 0 0.25 70 sheds
-part port-skeletal-trailer 207.02 2.5 -262.967 151.018 2.47 1.635 12.48 0 0.659 8102.25 sheds 0.9 0.891 0.873
-part port-trailer-legs-down 207.02 2.5 -262.967 151.018 2.2 1.103 5.923 0 0.216 900 sheds 0.9 0.891 0.873
-part port-plate-c4463 204.024 3.165 -257.558 331.018 0.46 0.055 0.01 0 0.25 70 sheds
-part port-truck-rigid 212.889 2.5 -265.132 150.618 2.812 2.66 7.981 0 0.502 5145.248 sheds 0.05 0.179 0.078
-part port-plate-c3127 214.815 2.93 -268.553 150.618 0.46 0.055 0.01 0 0.25 70 sheds
-part port-plate-c3127 210.749 3.44 -261.942 330.618 0.46 0.055 0.01 0 0.25 70 sheds
+part port-plate-t6308 198.042 3.156 -263.646 152.018 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t6308 195.294 3.098 -258.473 332.018 0.52 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 207.02 2.5 -262.967 151.018 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 207.02 2.5 -262.967 151.018 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 207.02 2.5 -262.967 151.018 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.2 0.04 0.024
+part port-plate-t1846 204.024 3.165 -257.558 331.018 0.52 0.055 0.01 0 0.25 70 sheds
+part port-truck-rigid 212.889 2.5 -265.132 150.618 3.287 3.116 8.199 0 0.55 5197.364 sheds
+part port-truck-rigid-paint 212.889 2.5 -265.132 150.618 2.496 2.942 7.918 0 0.55 1622.14 sheds 0.081 0.201 0.103
+part port-truck-load-timber 212.889 2.5 -265.132 150.618 2.57 2.406 7.442 0 0.55 3451.834 sheds
+part port-plate-t5120 214.882 3.156 -268.671 150.618 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t5120 211.002 3.098 -261.78 330.618 0.52 0.055 0.01 0 0.25 70 sheds
 part port-road-tractor 122.6 2.5 -262.4 38 3.287 3.116 6.519 0 0.55 3849.134 sheds
 part port-road-tractor-paint 122.6 2.5 -262.4 38 2.496 2.942 6.238 0 0.55 1622.14 sheds 0.081 0.267 0.254
 part port-road-tractor-bumper 122.6 2.5 -262.4 38 2.499 0.933 6.437 0 0.55 1624.053 sheds 0.081 0.267 0.254
 part port-road-tractor-name-tern 122.6 2.5 -262.4 38 2.474 1.731 6.239 0 0.55 400 sheds
-part port-plate-t0295 124.583 3.156 -259.862 38 0.52 0.055 0.01 0 0.25 70 sheds
-part port-plate-t0295 120.977 3.098 -264.478 218 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t6308 124.583 3.156 -259.862 38 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t6308 120.977 3.098 -264.478 218 0.52 0.055 0.01 0 0.25 70 sheds
 part port-coach -264.026 3.3 -134.433 66.554 2.967 3.368 12.4 0 0.653 7991.62 town 0.957 0.953 0.938
 part port-plate-h318 -258.432 3.865 -132.007 66.554 0.46 0.055 0.01 0 0.25 70 town
 part port-plate-h318 -269.599 4.285 -136.85 246.554 0.46 0.055 0.01 0 0.25 70 town
@@ -2939,46 +2947,59 @@ part port-plate-h127 -49.073 2.975 -225.395 179.796 0.46 0.055 0.01 0 0.25 70 fe
 part port-road-tractor -40.9 2 -180.4 0.6 3.287 3.116 6.519 0 0.55 3849.134 ferry
 part port-road-tractor-paint -40.9 2 -180.4 0.6 2.496 2.942 6.238 0 0.55 1622.14 ferry 0.081 0.267 0.254
 part port-road-tractor-name-ridgeway -40.9 2 -180.4 0.6 2.474 1.731 6.239 0 0.55 400 ferry
-part port-plate-t4461 -40.866 2.656 -177.179 0.6 0.52 0.055 0.01 0 0.25 70 ferry
-part port-plate-t4461 -40.928 2.598 -183.037 180.6 0.52 0.055 0.01 0 0.25 70 ferry
-part port-flatbed-sheet -40.877 2 -186.875 -0.4 2.568 3.743 12.47 0 0.658 8099 ferry 1 0.99 0.97
-part port-plate-c0918 -40.834 2.665 -193.058 179.6 0.46 0.055 0.01 0 0.25 70 ferry
-part port-truck-rigid -41.15 2 -198.6 -0.9 2.812 2.66 7.981 0 0.502 5145.248 ferry 0.845 0.755 0.564
-part port-plate-c3127 -41.212 2.43 -194.675 -0.9 0.46 0.055 0.01 0 0.25 70 ferry
-part port-plate-c3127 -40.79 2.94 -202.425 179.1 0.46 0.055 0.01 0 0.25 70 ferry
+part port-plate-t0295 -40.866 2.656 -177.179 0.6 0.52 0.055 0.01 0 0.25 70 ferry
+part port-plate-t0295 -40.928 2.598 -183.037 180.6 0.52 0.055 0.01 0 0.25 70 ferry
+part port-trailer-lines -40.877 2 -186.875 -0.4 0.59 1.86 14.91 0 0.55 250 ferry
+part port-flatbed-sheet -40.877 2 -186.875 -0.4 2.63 3.652 12.426 0 0.657 8069.75 ferry
+part port-trailer-legs-up -40.877 2 -186.875 -0.4 2.196 1.114 5.756 0 0.657 900 ferry
+part port-plate-t4461 -40.834 2.665 -193.058 179.6 0.52 0.055 0.01 0 0.25 70 ferry
+part port-truck-rigid -41.15 2 -198.6 -0.9 3.287 3.116 8.199 0 0.55 5197.364 ferry
+part port-truck-rigid-paint -41.15 2 -198.6 -0.9 2.496 2.942 7.918 0 0.55 1622.14 ferry 0.842 0.774 0.592
+part port-truck-load-timber -41.15 2 -198.6 -0.9 2.57 2.406 7.442 0 0.55 3451.834 ferry
+part port-plate-t7733 -41.214 2.656 -194.54 -0.9 0.52 0.055 0.01 0 0.25 70 ferry
+part port-plate-t7733 -41.09 2.598 -202.447 179.1 0.52 0.055 0.01 0 0.25 70 ferry
 part port-road-tractor -40.95 2 -207.8 -0.4 3.287 3.116 6.519 0 0.55 3849.134 ferry
 part port-road-tractor-paint -40.95 2 -207.8 -0.4 2.496 2.942 6.238 0 0.55 1622.14 ferry 0.804 0.803 0.78
 part port-road-tractor-bumper -40.95 2 -207.8 -0.4 2.499 0.933 6.437 0 0.55 1624.053 ferry 0.804 0.803 0.78
 part port-road-tractor-strip -40.95 2 -207.8 -0.4 1.995 2.67 5.876 0 0.55 400 ferry
-part port-plate-t6308 -40.972 2.656 -204.579 -0.4 0.52 0.055 0.01 0 0.25 70 ferry
-part port-plate-t6308 -40.932 2.598 -210.437 179.6 0.52 0.055 0.01 0 0.25 70 ferry
-part port-skeletal-trailer -40.977 2 -214.275 0.4 2.47 1.635 12.48 0 0.659 8102.25 ferry 1 0.99 0.97
-part port-trailer-legs-up -40.977 2 -214.275 0.4 2.2 1.103 5.923 0 0.216 900 ferry 1 0.99 0.97
-part port-plate-c4463 -41.021 2.665 -220.458 180.4 0.46 0.055 0.01 0 0.25 70 ferry
+part port-plate-t5120 -40.972 2.656 -204.579 -0.4 0.52 0.055 0.01 0 0.25 70 ferry
+part port-plate-t5120 -40.932 2.598 -210.437 179.6 0.52 0.055 0.01 0 0.25 70 ferry
+part port-trailer-lines -40.977 2 -214.275 0.4 0.59 1.86 14.91 0 0.55 250 ferry
+part port-skeletal-trailer -40.977 2 -214.275 0.4 2.5 1.624 12.43 0 0.657 8071.05 ferry
+part port-trailer-legs-up -40.977 2 -214.275 0.4 2.196 1.114 5.756 0 0.657 900 ferry
+part port-skeletal-trailer-paint -40.977 2 -214.275 0.4 2.47 1.528 12.402 0 0.657 8008.52 ferry 0.2 0.04 0.024
+part port-plate-t1846 -41.021 2.665 -220.458 180.4 0.52 0.055 0.01 0 0.25 70 ferry
 part port-box-plain-b -40.977 3.535 -214.275 -89.6 12.268 2.591 2.438 0 0.95 5000 ferry 0.95 0.97 1
 part port-reach-stacker 409 2.5 -60.5 -24 6.353 5.311 13.991 0 1 7000 stacks
 part port-yard-tractor 292.5 2.5 -55.2 91 2.979 3.205 5.499 0 0.55 3558.474 stacks 0.97 0.97 0.97
-part port-skeletal-trailer 285.707 2.5 -55.444 87 2.47 1.635 12.48 0 0.9 8102.25 stacks 1 0.99 0.97
-part port-trailer-legs-up 285.707 2.5 -55.444 87 2.2 1.103 5.923 0 0.216 900 stacks 1 0.99 0.97
-part port-plate-c0918 279.533 3.165 -55.768 267 0.46 0.055 0.01 0 0.25 70 stacks
+part port-skeletal-trailer 285.707 2.5 -55.444 87 2.5 1.624 12.43 0 0.9 8071.05 stacks
+part port-trailer-legs-up 285.707 2.5 -55.444 87 2.196 1.114 5.756 0 0.9 900 stacks
+part port-skeletal-trailer-paint 285.707 2.5 -55.444 87 2.47 1.528 12.402 0 0.9 8008.52 stacks 0.03 0.031 0.034
+part port-plate-t7733 279.532 3.165 -55.768 267 0.52 0.055 0.01 0 0.25 70 stacks
 part port-box-saltbay-b 285.707 4.035 -55.444 -3 12.268 2.896 2.438 0 0.95 5000 stacks 0.98 0.98 0.96
 part port-yard-tractor 144 2.5 -154.5 4 2.979 3.205 5.499 0 0.55 3558.474 sheds 0.9 0.9 0.9
 part port-yard-number-01 144 2.5 -154.5 4 2.397 2.981 4.749 0 0.55 400 sheds
-part port-skeletal-trailer 150.542 2.5 -211.982 -0.058 2.47 1.635 12.48 0 0.659 8102.25 sheds 0.96 0.95 0.931
-part port-trailer-legs-down 150.542 2.5 -211.982 -0.058 2.2 1.103 5.923 0 0.216 900 sheds 0.96 0.95 0.931
-part port-plate-c0918 150.548 3.165 -218.165 179.942 0.46 0.055 0.01 0 0.25 70 sheds
-part port-skeletal-trailer 154.674 2.5 -212.256 -0.493 2.47 1.635 12.48 0 0.659 8102.25 sheds 0.78 0.772 0.757
-part port-trailer-legs-down 154.674 2.5 -212.256 -0.493 2.2 1.103 5.923 0 0.216 900 sheds 0.78 0.772 0.757
-part port-plate-c3127 154.727 3.165 -218.439 179.507 0.46 0.055 0.01 0 0.25 70 sheds
-part port-skeletal-trailer 158.842 2.5 -212.165 179.331 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 158.842 2.5 -212.165 179.331 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c4463 158.77 3.165 -205.982 359.331 0.46 0.055 0.01 0 0.25 70 sheds
-part port-skeletal-trailer 166.907 2.5 -211.788 -0.439 2.47 1.635 12.48 0 0.659 8102.25 sheds 0.86 0.851 0.834
-part port-trailer-legs-down 166.907 2.5 -211.788 -0.439 2.2 1.103 5.923 0 0.216 900 sheds 0.86 0.851 0.834
-part port-plate-c0752 166.954 3.165 -217.97 179.561 0.46 0.055 0.01 0 0.25 70 sheds
-part port-truck-rigid 50.5 2.5 -111 177 2.812 2.66 7.981 0 0.502 5145.248 sheds 0.095 0.227 0.465
-part port-plate-c4409 50.705 2.93 -114.92 177 0.46 0.055 0.01 0 0.25 70 sheds
-part port-plate-c4409 50 3.44 -107.191 357 0.46 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 150.542 2.5 -211.982 -0.058 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 150.542 2.5 -211.982 -0.058 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 150.542 2.5 -211.982 -0.058 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.2 0.04 0.024
+part port-plate-t0295 150.548 3.165 -218.165 179.942 0.52 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 154.674 2.5 -212.256 -0.493 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 154.674 2.5 -212.256 -0.493 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 154.674 2.5 -212.256 -0.493 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.2 0.04 0.024
+part port-plate-t5120 154.727 3.165 -218.44 179.507 0.52 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 158.842 2.5 -212.165 179.331 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 158.842 2.5 -212.165 179.331 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 158.842 2.5 -212.165 179.331 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.028 0.08 0.19
+part port-plate-t6308 158.77 3.165 -205.982 359.331 0.52 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 166.907 2.5 -211.788 -0.439 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 166.907 2.5 -211.788 -0.439 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 166.907 2.5 -211.788 -0.439 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.028 0.08 0.19
+part port-plate-t7733 166.954 3.165 -217.971 179.561 0.52 0.055 0.01 0 0.25 70 sheds
+part port-truck-rigid 50.5 2.5 -111 177 3.287 3.116 8.199 0 0.55 5197.364 sheds
+part port-truck-rigid-paint 50.5 2.5 -111 177 2.496 2.942 7.918 0 0.55 1622.14 sheds 0.128 0.257 0.498
+part port-truck-load-sacks 50.5 2.5 -111 177 2.764 2.147 7.833 0 0.55 3629.774 sheds
+part port-plate-t6308 50.713 3.156 -115.055 177 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t6308 50.299 3.098 -107.158 357 0.52 0.055 0.01 0 0.25 70 sheds
 part port-pickup 189.4 2.5 -150.2 183 2.103 1.796 5.56 0 0.399 1700 sheds 0.9 0.895 0.882
 part port-plate-p2417 189.262 3.18 -152.829 183 0.46 0.055 0.01 0 0.25 70 sheds
 part port-plate-p2417 189.538 3.275 -147.573 363 0.46 0.055 0.01 0 0.25 70 sheds
@@ -3030,13 +3051,18 @@ part port-bags 165.3 2.5 -96.3 358 5.278 1.345 2.539 0 0.393 3423.542 sheds
 part port-bags-paint 165.3 2.5 -96.3 358 5.419 1.798 2.849 0 0.339 2682.177 sheds 0.24 0.42 0.7
 part port-bags 172.2 2.5 -95.4 4 5.278 1.345 2.539 0 0.393 3423.542 sheds
 part port-bags-paint 172.2 2.5 -95.4 4 5.419 1.798 2.849 0 0.339 2682.177 sheds
-part port-truck-rigid 141.5 2.5 -117 181 2.812 2.66 7.981 0 0.502 5145.248 sheds 0.798 0.756 0.67
-part port-plate-c1186 141.431 2.93 -120.924 181 0.46 0.055 0.01 0 0.25 70 sheds
-part port-plate-c1186 141.267 3.44 -113.165 361 0.46 0.055 0.01 0 0.25 70 sheds
-part port-truck-rigid 149 2.5 -117.6 177 2.812 2.66 7.981 0 0.502 5145.248 sheds 0.95 0.86 0.67
-part port-plate-c4409 149.205 2.93 -121.52 177 0.46 0.055 0.01 0 0.25 70 sheds
-part port-plate-c4409 148.5 3.44 -113.791 357 0.46 0.055 0.01 0 0.25 70 sheds
-part port-flatbed-sheet 155 2.5 -118.6 2 2.568 3.743 12.47 0 0.658 8099 sheds 0.84 0.8 0.72
+part port-truck-rigid 141.5 2.5 -117 181 3.287 3.116 8.199 0 0.55 5197.364 sheds
+part port-truck-rigid-paint 141.5 2.5 -117 181 2.496 2.942 7.918 0 0.55 1622.14 sheds 0.823 0.784 0.705
+part port-plate-t4461 141.429 3.156 -121.06 181 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t4461 141.567 3.098 -113.154 361 0.52 0.055 0.01 0 0.25 70 sheds
+part port-truck-rigid 149 2.5 -117.6 177 3.287 3.116 8.199 0 0.55 5197.364 sheds
+part port-truck-rigid-paint 149 2.5 -117.6 177 2.496 2.942 7.918 0 0.55 1622.14 sheds 0.842 0.84 0.705
+part port-truck-load-sacks 149 2.5 -117.6 177 2.764 2.147 7.833 0 0.55 3629.774 sheds
+part port-plate-t1846 149.213 3.156 -121.655 177 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t1846 148.799 3.098 -113.758 357 0.52 0.055 0.01 0 0.25 70 sheds
+part port-flatbed-sheet 155 2.5 -118.6 2 2.63 3.652 12.426 0 0.657 8069.75 sheds
+part port-trailer-legs-down 155 2.5 -118.6 2 2.196 1.114 5.756 0 0.657 900 sheds
+part port-plate-t7733 154.784 3.165 -124.78 182 0.52 0.055 0.01 0 0.25 70 sheds
 part yard-forklift 168.2 2.5 -93.3 70 1.15 2.14 3.71 0 0.3 420 sheds
 part port-skip 131.6 2.5 -99.6 95 3.51 1.709 1.916 0 0.308 2281.5 sheds 0.82 0.46 0.28
 part port-store 158.5 2.5 -64 0 56.295 9.534 21.342 0 1.623 9000 sheds
@@ -3056,9 +3082,11 @@ part yard-forklift 142.5 2.5 -50.6 12 1.15 2.14 3.71 0 0.3 420 sheds
 part yard-pallet-row 167.5 2.5 -52 0 5.82 2.81 1.24 0 0.3 420 sheds
 part port-bags 176.19 2.5 -51.61 1 5.278 1.345 2.539 0 0.393 3423.542 sheds
 part port-bags-paint 176.19 2.5 -51.61 1 5.419 1.798 2.849 0 0.339 2682.177 sheds 0.34 0.54 0.38
-part port-truck-rigid 151.8 2.5 -50.3 91 2.812 2.66 7.981 0 0.502 5145.248 sheds 0.126 0.28 0.594
-part port-plate-c0752 155.724 2.93 -50.369 91 0.46 0.055 0.01 0 0.25 70 sheds
-part port-plate-c0752 147.965 3.44 -50.533 271 0.46 0.055 0.01 0 0.25 70 sheds
+part port-truck-rigid 151.8 2.5 -50.3 91 3.287 3.116 8.199 0 0.55 5197.364 sheds
+part port-truck-rigid-paint 151.8 2.5 -50.3 91 2.496 2.942 7.918 0 0.55 1622.14 sheds 0.159 0.31 0.628
+part port-truck-load-blocks 151.8 2.5 -50.3 91 2.57 2.166 7.259 0 0.55 3339.847 sheds
+part port-plate-t5120 155.86 3.156 -50.371 91 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t5120 147.954 3.098 -50.233 271 0.52 0.055 0.01 0 0.25 70 sheds
 part port-rebar 168 2.5 -103.4 1 12.504 0.923 2.307 0 0.66 8126.498 sheds
 part port-rebar 169 2.5 -106.7 358 12.504 0.923 2.307 0 0.66 8126.498 sheds 0.84 0.8 0.72
 part port-rebar 167.2 2.5 -117.3 2 12.504 0.923 2.307 0 0.66 8126.498 sheds
@@ -3067,7 +3095,9 @@ part port-pipe-stack 170.2 2.5 -125.2 2 12.185 1.67 2.941 0 0.65 7920.122 sheds 
 part port-pipe-stack 172 2.5 -111.3 359 12.185 1.67 2.941 0 0.65 7920.122 sheds 0.82 0.46 0.28
 part port-work-light 184.3 2.5 -106 200 2.06 6.372 3.8 0 0.442 4174.335 sheds
 part port-pipe-stack 184.3 2.5 -93.6 88 12.185 1.67 2.941 0 0.65 7920.122 sheds 0.7 0.73 0.76
-part port-flatbed-sheet 184.8 2.5 -122.6 178 2.568 3.743 12.47 0 0.658 8099 sheds
+part port-flatbed-sheet 184.8 2.5 -122.6 178 2.63 3.652 12.426 0 0.657 8069.75 sheds
+part port-trailer-legs-down 184.8 2.5 -122.6 178 2.196 1.114 5.756 0 0.657 900 sheds
+part port-plate-t0295 184.584 3.165 -116.42 358 0.52 0.055 0.01 0 0.25 70 sheds
 part port-cable-drums 164.23 2.5 -127.91 20 3.654 2.06 2.46 0 0.314 2360.578 sheds
 part port-box-open 46.2 2.5 -126.9 2 15.232 2.491 2.99 0 0.737 9000 sheds
 part port-box-open-paint 46.2 2.5 -126.9 2 15.432 2.591 2.676 0 0.684 8633.634 sheds 0.24 0.42 0.7
@@ -3087,9 +3117,10 @@ part port-car-hatch 65.2 2.5 -113 179 1.967 1.558 3.906 0 0.328 1700 sheds
 part port-car-hatch-paint 65.2 2.5 -113 179 1.993 1.525 3.9 0 0.328 1700 sheds 0.472 0.422 0.332
 part port-plate-p2683 65.234 2.94 -114.955 179 0.46 0.055 0.01 0 0.25 70 sheds
 part port-plate-p2683 65.167 3.215 -111.099 359 0.46 0.055 0.01 0 0.25 70 sheds
-part port-truck-rigid 73.6 2.5 -113.8 176 2.812 2.66 7.981 0 0.502 5145.248 sheds 0.95 0.86 0.67
-part port-plate-c4463 73.874 2.93 -117.715 176 0.46 0.055 0.01 0 0.25 70 sheds
-part port-plate-c4463 73.034 3.44 -110 356 0.46 0.055 0.01 0 0.25 70 sheds
+part port-truck-rigid 73.6 2.5 -113.8 176 3.287 3.116 8.199 0 0.55 5197.364 sheds
+part port-truck-rigid-paint 73.6 2.5 -113.8 176 2.496 2.942 7.918 0 0.55 1622.14 sheds 0.842 0.84 0.705
+part port-plate-t0295 73.883 3.156 -117.851 176 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t0295 73.332 3.098 -109.962 356 0.52 0.055 0.01 0 0.25 70 sheds
 part port-pickup 79.2 2.5 -112.5 186 2.103 1.796 5.56 0 0.399 3518.467 sheds 0.798 0.756 0.67
 part port-plate-p2951 78.925 3.18 -115.119 186 0.46 0.055 0.01 0 0.25 70 sheds
 part port-plate-p2951 79.475 3.275 -109.883 366 0.46 0.055 0.01 0 0.25 70 sheds
@@ -3149,9 +3180,10 @@ part port-drum-field 113.6 2.5 -120.9 5 5.29 0.997 3.538 0 0.391 3400.416 sheds 
 part yard-forklift 104 2.5 -104.8 130 1.15 2.14 3.71 0 0.3 420 sheds
 part port-box-plain 105.4 5.1 -126.5 1.6 12.268 2.591 2.438 0 0.651 7949.5 sheds 0.24 0.42 0.7
 part port-cold-store 21 2.5 -146.4 90 25.166 10.6 33.102 0 1.183 9000 sheds
-part port-skeletal-trailer 44.6 2.5 -137.4 91 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 44.6 2.5 -137.4 91 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c0752 38.418 3.165 -137.292 271 0.46 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 44.6 2.5 -137.4 91 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 44.6 2.5 -137.4 91 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 44.6 2.5 -137.4 91 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.03 0.031 0.034
+part port-plate-t5120 38.417 3.165 -137.292 271 0.52 0.055 0.01 0 0.25 70 sheds
 part port-box-reefer 44.6 4.035 -137.4 1 12.268 2.896 2.438 0 0.651 7949.5 sheds
 part port-road-tractor 52.3 2.5 -137.3 92 3.287 3.116 6.519 0 0.55 3849.134 sheds
 part port-road-tractor-paint 52.3 2.5 -137.3 92 2.496 2.942 6.238 0 0.55 1622.14 sheds 0.842 0.84 0.705
@@ -3159,22 +3191,25 @@ part port-road-tractor-bumper 52.3 2.5 -137.3 92 2.499 0.933 6.437 0 0.55 1624.0
 part port-road-tractor-beacons 52.3 2.5 -137.3 92 2.088 3.322 4.82 0 0.55 400 sheds
 part port-plate-t7733 55.519 3.156 -137.412 92 0.52 0.055 0.01 0 0.25 70 sheds
 part port-plate-t7733 49.665 3.098 -137.208 272 0.52 0.055 0.01 0 0.25 70 sheds
-part port-skeletal-trailer 44.6 2.5 -141.9 89.4 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 44.6 2.5 -141.9 89.4 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c3127 38.417 3.165 -141.965 269.4 0.46 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 44.6 2.5 -141.9 89.4 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 44.6 2.5 -141.9 89.4 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 44.6 2.5 -141.9 89.4 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.2 0.04 0.024
+part port-plate-t1846 38.417 3.165 -141.965 269.4 0.52 0.055 0.01 0 0.25 70 sheds
 part port-box-reefer 44.6 4.035 -141.9 359.4 12.268 2.896 2.438 0 0.651 7949.5 sheds
-part port-skeletal-trailer 44.6 2.5 -154.2 90.5 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 44.6 2.5 -154.2 90.5 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c1186 38.417 3.165 -154.146 270.5 0.46 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 44.6 2.5 -154.2 90.5 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 44.6 2.5 -154.2 90.5 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 44.6 2.5 -154.2 90.5 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.028 0.08 0.19
+part port-plate-t4461 38.417 3.165 -154.146 270.5 0.52 0.055 0.01 0 0.25 70 sheds
 part port-box-reefer 44.6 4.035 -154.2 0.5 12.268 2.896 2.438 0 0.651 7949.5 sheds 1 0.91 0.72
 part port-road-tractor 52.3 2.5 -154.1 91.5 3.287 3.116 6.519 0 0.55 3849.134 sheds
 part port-road-tractor-paint 52.3 2.5 -154.1 91.5 2.496 2.942 6.238 0 0.55 1622.14 sheds 0.569 0.076 0.052
 part port-road-tractor-name-tern 52.3 2.5 -154.1 91.5 2.474 1.731 6.239 0 0.55 400 sheds
-part port-plate-t1846 55.52 3.156 -154.184 91.5 0.52 0.055 0.01 0 0.25 70 sheds
-part port-plate-t1846 49.664 3.098 -154.031 271.5 0.52 0.055 0.01 0 0.25 70 sheds
-part port-truck-rigid 43.2 2.5 -158.4 268 2.812 2.66 7.981 0 0.502 5145.248 sheds 0.95 0.945 0.931
-part port-plate-c0918 39.277 2.93 -158.537 268 0.46 0.055 0.01 0 0.25 70 sheds
-part port-plate-c0918 47.017 3.44 -157.967 448 0.46 0.055 0.01 0 0.25 70 sheds
+part port-plate-t0295 55.52 3.156 -154.184 91.5 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t0295 49.664 3.098 -154.031 271.5 0.52 0.055 0.01 0 0.25 70 sheds
+part port-truck-rigid 43.2 2.5 -158.4 268 3.287 3.116 8.199 0 0.55 5197.364 sheds
+part port-truck-rigid-paint 43.2 2.5 -158.4 268 2.496 2.942 7.918 0 0.55 1622.14 sheds 0.804 0.803 0.78
+part port-plate-t6308 39.141 3.156 -158.542 268 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t6308 47.045 3.098 -158.266 448 0.52 0.055 0.01 0 0.25 70 sheds
 part port-generator 7.2 2.5 -130.6 0 3.81 2.276 1.9 0 0.323 2473.25 sheds
 part yard-pallet-row 24 2.5 -131.9 1 5.82 2.81 1.24 0 0.3 420 sheds
 part port-car-hatch 6.1 2.5 -188.58 0.2 1.967 1.558 3.906 0 0.328 1700 sheds
@@ -3356,9 +3391,10 @@ part port-plate-h041 6.169 3.475 -173.942 358.9 0.46 0.055 0.01 0 0.25 70 sheds
 part port-pickup 8.72 2.5 -176.22 178.2 2.103 1.796 5.56 0 0.399 3518.467 sheds 0.95 0.945 0.931
 part port-plate-p1068 8.803 3.18 -178.852 178.2 0.46 0.055 0.01 0 0.25 70 sheds
 part port-plate-p1068 8.637 3.275 -173.59 358.2 0.46 0.055 0.01 0 0.25 70 sheds
-part port-truck-rigid 14.01 2.5 -176.37 177.6 2.812 2.66 7.981 0 0.502 5145.248 sheds 0.126 0.28 0.594
-part port-plate-c4409 14.174 2.93 -180.292 177.6 0.46 0.055 0.01 0 0.25 70 sheds
-part port-plate-c4409 13.55 3.44 -172.556 357.6 0.46 0.055 0.01 0 0.25 70 sheds
+part port-truck-rigid 14.01 2.5 -176.37 177.6 3.287 3.116 8.199 0 0.55 5197.364 sheds
+part port-truck-rigid-paint 14.01 2.5 -176.37 177.6 2.496 2.942 7.918 0 0.55 1622.14 sheds 0.159 0.31 0.628
+part port-plate-t7733 14.18 3.156 -180.427 177.6 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t7733 13.849 3.098 -172.526 357.6 0.52 0.055 0.01 0 0.25 70 sheds
 part port-minibus 17.12 2.5 -176.48 179.5 2.224 2.38 5.391 0 0.398 3500.692 sheds 0.95 0.945 0.931
 part port-plate-h250 17.144 3.06 -179.176 179.5 0.46 0.055 0.01 0 0.25 70 sheds
 part port-plate-h250 17.097 3.475 -173.822 359.5 0.46 0.055 0.01 0 0.25 70 sheds
@@ -3368,9 +3404,11 @@ part port-plate-p2683 19.816 3.275 -169.071 362.3 0.46 0.055 0.01 0 0.25 70 shed
 part port-pickup 7.34 2.5 -201.3 357.9 2.103 1.796 5.56 0 0.399 3518.467 sheds 0.665 0.69 0.708
 part port-plate-p0336 7.244 3.18 -198.669 357.9 0.46 0.055 0.01 0 0.25 70 sheds
 part port-plate-p0336 7.436 3.275 -203.929 537.9 0.46 0.055 0.01 0 0.25 70 sheds
-part port-truck-rigid 10.59 2.5 -201.87 1.5 2.812 2.66 7.981 0 0.502 5145.248 sheds 0.126 0.28 0.594
-part port-plate-c0752 10.693 2.93 -197.946 1.5 0.46 0.055 0.01 0 0.25 70 sheds
-part port-plate-c0752 10.79 3.44 -205.707 181.5 0.46 0.055 0.01 0 0.25 70 sheds
+part port-truck-rigid 10.59 2.5 -201.87 1.5 3.287 3.116 8.199 0 0.55 5197.364 sheds
+part port-truck-rigid-paint 10.59 2.5 -201.87 1.5 2.496 2.942 7.918 0 0.55 1622.14 sheds 0.159 0.31 0.628
+part port-truck-load-timber 10.59 2.5 -201.87 1.5 2.57 2.406 7.442 0 0.55 3451.834 sheds
+part port-plate-t0295 10.696 3.156 -197.81 1.5 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t0295 10.489 3.098 -205.716 181.5 0.52 0.055 0.01 0 0.25 70 sheds
 part port-pickup 13.9 2.5 -201.88 0.1 2.103 1.796 5.56 0 0.399 3518.467 sheds 0.95 0.945 0.931
 part port-plate-p1740 13.905 3.18 -199.247 0.1 0.46 0.055 0.01 0 0.25 70 sheds
 part port-plate-p1740 13.895 3.275 -204.511 180.1 0.46 0.055 0.01 0 0.25 70 sheds
@@ -3386,9 +3424,11 @@ part port-plate-p0892 23.346 3.275 -204.351 539 0.46 0.055 0.01 0 0.25 70 sheds
 part port-pickup 29.51 2.5 -201.85 0.4 2.103 1.796 5.56 0 0.399 3518.467 sheds 0.126 0.28 0.594
 part port-plate-p2683 29.528 3.18 -199.217 0.4 0.46 0.055 0.01 0 0.25 70 sheds
 part port-plate-p2683 29.492 3.275 -204.481 180.4 0.46 0.055 0.01 0 0.25 70 sheds
-part port-truck-rigid 32.46 2.5 -201.36 358 2.812 2.66 7.981 0 0.502 5145.248 sheds 0.95 0.945 0.931
-part port-plate-c4463 32.323 2.93 -197.437 358 0.46 0.055 0.01 0 0.25 70 sheds
-part port-plate-c4463 32.893 3.44 -205.177 538 0.46 0.055 0.01 0 0.25 70 sheds
+part port-truck-rigid 32.46 2.5 -201.36 358 3.287 3.116 8.199 0 0.55 5197.364 sheds
+part port-truck-rigid-paint 32.46 2.5 -201.36 358 2.496 2.942 7.918 0 0.55 1622.14 sheds 0.804 0.803 0.78
+part port-truck-load-blocks 32.46 2.5 -201.36 358 2.57 2.166 7.259 0 0.55 3339.847 sheds
+part port-plate-t5120 32.318 3.156 -197.301 358 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t5120 32.594 3.098 -205.205 538 0.52 0.055 0.01 0 0.25 70 sheds
 part port-minibus 35.68 2.5 -201.56 1.7 2.224 2.38 5.391 0 0.398 3500.692 sheds 0.95 0.86 0.67
 part port-plate-h064 35.76 3.06 -198.866 1.7 0.46 0.055 0.01 0 0.25 70 sheds
 part port-plate-h064 35.601 3.475 -204.217 181.7 0.46 0.055 0.01 0 0.25 70 sheds
@@ -3451,9 +3491,10 @@ part port-car-hatch 3.6 2.5 -219.8 15 1.967 1.558 3.906 0 0.328 1700 sheds
 part port-car-hatch-paint 3.6 2.5 -219.8 15 1.993 1.525 3.9 0 0.328 1700 sheds 0.137 0.142 0.15
 part port-plate-p0892 4.106 2.94 -217.911 15 0.46 0.055 0.01 0 0.25 70 sheds
 part port-plate-p0892 3.108 3.215 -221.636 195 0.46 0.055 0.01 0 0.25 70 sheds
-part port-truck-rigid 58.6 2.5 -209.8 90 2.812 2.66 7.981 0 0.502 5145.248 sheds 0.126 0.28 0.594
-part port-plate-c3127 62.525 2.93 -209.8 90 0.46 0.055 0.01 0 0.25 70 sheds
-part port-plate-c3127 54.77 3.44 -210.1 270 0.46 0.055 0.01 0 0.25 70 sheds
+part port-truck-rigid 58.6 2.5 -209.8 90 3.287 3.116 8.199 0 0.55 5197.364 sheds
+part port-truck-rigid-paint 58.6 2.5 -209.8 90 2.496 2.942 7.918 0 0.55 1622.14 sheds 0.159 0.31 0.628
+part port-plate-t1846 62.661 3.156 -209.8 90 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t1846 54.753 3.098 -209.8 270 0.52 0.055 0.01 0 0.25 70 sheds
 part port-minibus 70 2.5 -218.6 91 2.224 2.38 5.391 0 0.398 3500.692 sheds 0.126 0.28 0.594
 part port-plate-h318 72.695 3.06 -218.647 91 0.46 0.055 0.01 0 0.25 70 sheds
 part port-plate-h318 67.342 3.475 -218.554 271 0.46 0.055 0.01 0 0.25 70 sheds
@@ -3533,67 +3574,84 @@ part port-car-sedan-paint 138.05 2.5 -184.49 359.7 2.074 1.463 4.439 0 0.354 170
 part port-car-sedan-aerial 138.05 2.5 -184.49 359.7 0.042 1.63 2.518 0 0.354 400 sheds
 part port-plate-p3305 138.038 2.999 -182.263 359.7 0.46 0.055 0.01 0 0.25 70 sheds
 part port-plate-p3305 138.061 3.326 -186.641 539.7 0.46 0.055 0.01 0 0.25 70 sheds
-part port-skeletal-trailer 125.75 2.5 -229.69 23.7 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 125.75 2.5 -229.69 23.7 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c4409 123.265 3.165 -235.352 203.7 0.46 0.055 0.01 0 0.25 70 sheds
-part port-skeletal-trailer 129.71 2.5 -229.2 22.7 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 129.71 2.5 -229.2 22.7 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c1186 127.324 3.165 -234.904 202.7 0.46 0.055 0.01 0 0.25 70 sheds
-part port-skeletal-trailer 133.81 2.5 -229.14 23.5 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 133.81 2.5 -229.14 23.5 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c0752 131.345 3.165 -234.81 203.5 0.46 0.055 0.01 0 0.25 70 sheds
-part port-skeletal-trailer 141.94 2.5 -229.24 24.1 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 141.94 2.5 -229.24 24.1 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c4463 139.415 3.165 -234.884 204.1 0.46 0.055 0.01 0 0.25 70 sheds
-part port-skeletal-trailer 146.12 2.5 -228.96 24.9 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 146.12 2.5 -228.96 24.9 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c4409 143.517 3.165 -234.568 204.9 0.46 0.055 0.01 0 0.25 70 sheds
-part port-skeletal-trailer 150.38 2.5 -229.45 22.7 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 150.38 2.5 -229.45 22.7 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c1186 147.994 3.165 -235.154 202.7 0.46 0.055 0.01 0 0.25 70 sheds
-part port-skeletal-trailer 154.33 2.5 -229.43 22.6 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 154.33 2.5 -229.43 22.6 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c0752 151.954 3.165 -235.138 202.6 0.46 0.055 0.01 0 0.25 70 sheds
-part port-skeletal-trailer 162.28 2.5 -229.75 23.4 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 162.28 2.5 -229.75 23.4 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c0918 159.824 3.165 -235.424 203.4 0.46 0.055 0.01 0 0.25 70 sheds
-part port-skeletal-trailer 127 2.5 -211.4 1 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 127 2.5 -211.4 1 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c3127 126.892 3.165 -217.582 181 0.46 0.055 0.01 0 0.25 70 sheds
-part port-skeletal-trailer 131.2 2.5 -212.2 179 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 131.2 2.5 -212.2 179 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c4463 131.092 3.165 -206.018 359 0.46 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 125.75 2.5 -229.69 23.7 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 125.75 2.5 -229.69 23.7 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 125.75 2.5 -229.69 23.7 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.028 0.08 0.19
+part port-plate-t4461 123.265 3.165 -235.352 203.7 0.52 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 129.71 2.5 -229.2 22.7 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 129.71 2.5 -229.2 22.7 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 129.71 2.5 -229.2 22.7 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.15 0.155 0.16
+part port-plate-t1846 127.324 3.165 -234.905 202.7 0.52 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 133.81 2.5 -229.14 23.5 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 133.81 2.5 -229.14 23.5 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 133.81 2.5 -229.14 23.5 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.2 0.04 0.024
+part port-plate-t7733 131.344 3.165 -234.811 203.5 0.52 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 141.94 2.5 -229.24 24.1 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 141.94 2.5 -229.24 24.1 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 141.94 2.5 -229.24 24.1 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.2 0.04 0.024
+part port-plate-t6308 139.415 3.165 -234.885 204.1 0.52 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 146.12 2.5 -228.96 24.9 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 146.12 2.5 -228.96 24.9 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 146.12 2.5 -228.96 24.9 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.2 0.04 0.024
+part port-plate-t4461 143.517 3.165 -234.569 204.9 0.52 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 150.38 2.5 -229.45 22.7 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 150.38 2.5 -229.45 22.7 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 150.38 2.5 -229.45 22.7 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.15 0.155 0.16
+part port-plate-t1846 147.994 3.165 -235.155 202.7 0.52 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 154.33 2.5 -229.43 22.6 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 154.33 2.5 -229.43 22.6 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 154.33 2.5 -229.43 22.6 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.028 0.08 0.19
+part port-plate-t7733 151.954 3.165 -235.139 202.6 0.52 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 162.28 2.5 -229.75 23.4 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 162.28 2.5 -229.75 23.4 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 162.28 2.5 -229.75 23.4 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.2 0.04 0.024
+part port-plate-t0295 159.824 3.165 -235.425 203.4 0.52 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 127 2.5 -211.4 1 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 127 2.5 -211.4 1 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 127 2.5 -211.4 1 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.028 0.08 0.19
+part port-plate-t5120 126.892 3.165 -217.583 181 0.52 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 131.2 2.5 -212.2 179 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 131.2 2.5 -212.2 179 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 131.2 2.5 -212.2 179 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.2 0.04 0.024
+part port-plate-t6308 131.092 3.165 -206.017 359 0.52 0.055 0.01 0 0.25 70 sheds
 part port-box-plain 131.2 4.035 -212.2 90 12.268 2.591 2.438 0 0.651 7949.5 sheds 0.24 0.42 0.7
 part port-tyres 163.4 2.5 -240.6 15 3.218 1.409 2.675 0 0.289 2058.091 sheds
-part port-skeletal-trailer 135 2.5 -211.6 2 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 135 2.5 -211.6 2 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c4409 134.784 3.165 -217.779 182 0.46 0.055 0.01 0 0.25 70 sheds
-part port-skeletal-trailer 146 2.5 -212 178 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 146 2.5 -212 178 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c0752 145.784 3.165 -205.821 358 0.46 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 135 2.5 -211.6 2 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 135 2.5 -211.6 2 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 135 2.5 -211.6 2 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.2 0.04 0.024
+part port-plate-t4461 134.784 3.165 -217.78 182 0.52 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 146 2.5 -212 178 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 146 2.5 -212 178 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 146 2.5 -212 178 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.028 0.08 0.19
+part port-plate-t7733 145.784 3.165 -205.82 358 0.52 0.055 0.01 0 0.25 70 sheds
 part port-store 197.4 2.5 -231 0 56.295 9.534 21.342 0 1.623 9000 sheds
 part port-store-paint 197.4 2.5 -231 0 55.803 9.579 21.342 0 1.619 9000 sheds 0.24 0.42 0.7
-part port-skeletal-trailer 180 2.5 -213.6 179 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 180 2.5 -213.6 179 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c4409 179.892 3.165 -207.418 359 0.46 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 180 2.5 -213.6 179 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 180 2.5 -213.6 179 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 180 2.5 -213.6 179 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.2 0.04 0.024
+part port-plate-t4461 179.892 3.165 -207.417 359 0.52 0.055 0.01 0 0.25 70 sheds
 part port-box-leased 180 4.035 -213.6 89 12.268 2.591 2.438 0 0.651 7949.5 sheds
-part port-skeletal-trailer 186.4 2.5 -213 180 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 186.4 2.5 -213 180 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c1186 186.4 3.165 -206.817 360 0.46 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 186.4 2.5 -213 180 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 186.4 2.5 -213 180 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 186.4 2.5 -213 180 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.028 0.08 0.19
+part port-plate-t1846 186.4 3.165 -206.816 360 0.52 0.055 0.01 0 0.25 70 sheds
 part port-box-plain 186.4 4.035 -213 90 12.268 2.591 2.438 0 0.651 7949.5 sheds 0.82 0.46 0.28
-part port-skeletal-trailer 207 2.5 -212.4 181 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 207 2.5 -212.4 181 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c3127 207.108 3.165 -206.218 361 0.46 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 207 2.5 -212.4 181 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 207 2.5 -212.4 181 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 207 2.5 -212.4 181 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.03 0.031 0.034
+part port-plate-t5120 207.108 3.165 -206.217 361 0.52 0.055 0.01 0 0.25 70 sheds
 part port-box-saltbay 207 4.035 -212.4 91 12.268 2.896 2.438 0 0.651 7949.5 sheds
 part port-road-tractor 186.5 2.5 -205.9 1 3.287 3.116 6.519 0 0.55 3849.134 sheds
 part port-road-tractor-paint 186.5 2.5 -205.9 1 2.496 2.942 6.238 0 0.55 1622.14 sheds 0.159 0.31 0.628
 part port-road-tractor-bumper 186.5 2.5 -205.9 1 2.499 0.933 6.437 0 0.55 1624.053 sheds 0.159 0.31 0.628
 part port-road-tractor-strip 186.5 2.5 -205.9 1 1.995 2.67 5.876 0 0.55 400 sheds
-part port-plate-t4461 186.556 3.156 -202.679 1 0.52 0.055 0.01 0 0.25 70 sheds
-part port-plate-t4461 186.454 3.098 -208.537 181 0.52 0.055 0.01 0 0.25 70 sheds
-part port-truck-rigid 214 2.5 -215.8 181 2.812 2.66 7.981 0 0.502 5145.248 sheds 0.95 0.945 0.931
-part port-plate-c0918 213.931 2.93 -219.724 181 0.46 0.055 0.01 0 0.25 70 sheds
-part port-plate-c0918 213.767 3.44 -211.965 361 0.46 0.055 0.01 0 0.25 70 sheds
+part port-plate-t0295 186.556 3.156 -202.679 1 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t0295 186.454 3.098 -208.537 181 0.52 0.055 0.01 0 0.25 70 sheds
+part port-truck-rigid 214 2.5 -215.8 181 3.287 3.116 8.199 0 0.55 5197.364 sheds
+part port-truck-rigid-paint 214 2.5 -215.8 181 2.496 2.942 7.918 0 0.55 1622.14 sheds 0.804 0.803 0.78
+part port-truck-load-blocks 214 2.5 -215.8 181 2.57 2.166 7.259 0 0.55 3339.847 sheds
+part port-plate-t6308 213.929 3.156 -219.86 181 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t6308 214.067 3.098 -211.954 361 0.52 0.055 0.01 0 0.25 70 sheds
 part port-pickup 218 2.5 -217 178 2.103 1.796 5.56 0 0.399 3518.467 sheds 0.665 0.69 0.708
 part port-plate-p0892 218.092 3.18 -219.631 178 0.46 0.055 0.01 0 0.25 70 sheds
 part port-plate-p0892 217.908 3.275 -214.371 358 0.46 0.055 0.01 0 0.25 70 sheds
@@ -3666,24 +3724,30 @@ part port-box-plain 283.4 2.5 -199.2 0.6 12.268 2.591 2.438 0 0.651 7949.5 stack
 part port-box-plain 296 2.5 -199.8 359 12.268 2.591 2.438 0 0.651 7949.5 stacks 0.7 0.73 0.76
 part port-box-leased 263.2 5.1 -199.6 0.4 12.268 2.591 2.438 0 0.651 7949.5 stacks
 part port-box-plain 284 5.1 -199.3 2 12.268 2.591 2.438 0 0.651 7949.5 stacks 0.34 0.54 0.38
-part port-skeletal-trailer 254.77 2.5 -186.54 26.2 2.47 1.635 12.48 0 0.659 8102.25 stacks 1 0.99 0.97
-part port-trailer-legs-down 254.77 2.5 -186.54 26.2 2.2 1.103 5.923 0 0.216 900 stacks 1 0.99 0.97
-part port-plate-c0752 252.04 3.165 -192.088 206.2 0.46 0.055 0.01 0 0.25 70 stacks
-part port-skeletal-trailer 258.77 2.5 -186.16 27.5 2.47 1.635 12.48 0 0.659 8102.25 stacks 1 0.99 0.97
-part port-trailer-legs-down 258.77 2.5 -186.16 27.5 2.2 1.103 5.923 0 0.216 900 stacks 1 0.99 0.97
-part port-plate-c4463 255.915 3.165 -191.644 207.5 0.46 0.055 0.01 0 0.25 70 stacks
-part port-skeletal-trailer 266.27 2.5 -186.67 26.1 2.47 1.635 12.48 0 0.659 8102.25 stacks 1 0.99 0.97
-part port-trailer-legs-down 266.27 2.5 -186.67 26.1 2.2 1.103 5.923 0 0.216 900 stacks 1 0.99 0.97
-part port-plate-c4409 263.55 3.165 -192.223 206.1 0.46 0.055 0.01 0 0.25 70 stacks
-part port-skeletal-trailer 270.7 2.5 -186.54 25.6 2.47 1.635 12.48 0 0.659 8102.25 stacks 1 0.99 0.97
-part port-trailer-legs-down 270.7 2.5 -186.54 25.6 2.2 1.103 5.923 0 0.216 900 stacks 1 0.99 0.97
-part port-plate-c1186 268.028 3.165 -192.116 205.6 0.46 0.055 0.01 0 0.25 70 stacks
-part port-skeletal-trailer 274.25 2.5 -186.11 26.4 2.47 1.635 12.48 0 0.659 8102.25 stacks 1 0.99 0.97
-part port-trailer-legs-down 274.25 2.5 -186.11 26.4 2.2 1.103 5.923 0 0.216 900 stacks 1 0.99 0.97
-part port-plate-c3127 271.501 3.165 -191.648 206.4 0.46 0.055 0.01 0 0.25 70 stacks
-part port-skeletal-trailer 282.21 2.5 -186.24 25.7 2.47 1.635 12.48 0 0.659 8102.25 stacks 1 0.99 0.97
-part port-trailer-legs-down 282.21 2.5 -186.24 25.7 2.2 1.103 5.923 0 0.216 900 stacks 1 0.99 0.97
-part port-plate-c0918 279.529 3.165 -191.811 205.7 0.46 0.055 0.01 0 0.25 70 stacks
+part port-skeletal-trailer 254.77 2.5 -186.54 26.2 2.5 1.624 12.43 0 0.657 8071.05 stacks
+part port-trailer-legs-down 254.77 2.5 -186.54 26.2 2.196 1.114 5.756 0 0.657 900 stacks
+part port-skeletal-trailer-paint 254.77 2.5 -186.54 26.2 2.47 1.528 12.402 0 0.657 8008.52 stacks 0.028 0.08 0.19
+part port-plate-t7733 252.04 3.165 -192.088 206.2 0.52 0.055 0.01 0 0.25 70 stacks
+part port-skeletal-trailer 258.77 2.5 -186.16 27.5 2.5 1.624 12.43 0 0.657 8071.05 stacks
+part port-trailer-legs-down 258.77 2.5 -186.16 27.5 2.196 1.114 5.756 0 0.657 900 stacks
+part port-skeletal-trailer-paint 258.77 2.5 -186.16 27.5 2.47 1.528 12.402 0 0.657 8008.52 stacks 0.2 0.04 0.024
+part port-plate-t4461 255.915 3.165 -191.645 207.5 0.52 0.055 0.01 0 0.25 70 stacks
+part port-skeletal-trailer 266.27 2.5 -186.67 26.1 2.5 1.624 12.43 0 0.657 8071.05 stacks
+part port-trailer-legs-down 266.27 2.5 -186.67 26.1 2.196 1.114 5.756 0 0.657 900 stacks
+part port-skeletal-trailer-paint 266.27 2.5 -186.67 26.1 2.47 1.528 12.402 0 0.657 8008.52 stacks 0.028 0.08 0.19
+part port-plate-t1846 263.55 3.165 -192.223 206.1 0.52 0.055 0.01 0 0.25 70 stacks
+part port-skeletal-trailer 270.7 2.5 -186.54 25.6 2.5 1.624 12.43 0 0.657 8071.05 stacks
+part port-trailer-legs-down 270.7 2.5 -186.54 25.6 2.196 1.114 5.756 0 0.657 900 stacks
+part port-skeletal-trailer-paint 270.7 2.5 -186.54 25.6 2.47 1.528 12.402 0 0.657 8008.52 stacks 0.15 0.155 0.16
+part port-plate-t0295 268.028 3.165 -192.116 205.6 0.52 0.055 0.01 0 0.25 70 stacks
+part port-skeletal-trailer 274.25 2.5 -186.11 26.4 2.5 1.624 12.43 0 0.657 8071.05 stacks
+part port-trailer-legs-down 274.25 2.5 -186.11 26.4 2.196 1.114 5.756 0 0.657 900 stacks
+part port-skeletal-trailer-paint 274.25 2.5 -186.11 26.4 2.47 1.528 12.402 0 0.657 8008.52 stacks 0.2 0.04 0.024
+part port-plate-t5120 271.501 3.165 -191.649 206.4 0.52 0.055 0.01 0 0.25 70 stacks
+part port-skeletal-trailer 282.21 2.5 -186.24 25.7 2.5 1.624 12.43 0 0.657 8071.05 stacks
+part port-trailer-legs-down 282.21 2.5 -186.24 25.7 2.196 1.114 5.756 0 0.657 900 stacks
+part port-skeletal-trailer-paint 282.21 2.5 -186.24 25.7 2.47 1.528 12.402 0 0.657 8008.52 stacks 0.2 0.04 0.024
+part port-plate-t6308 279.528 3.165 -191.812 205.7 0.52 0.055 0.01 0 0.25 70 stacks
 part port-road-tractor 244.6 2.5 -183.6 30 3.287 3.116 6.519 0 0.55 3849.134 stacks
 part port-road-tractor-paint 244.6 2.5 -183.6 30 2.496 2.942 6.238 0 0.55 1622.14 stacks 0.569 0.076 0.052
 part port-road-tractor-name-tern 244.6 2.5 -183.6 30 2.474 1.731 6.239 0 0.55 400 stacks
@@ -3692,13 +3756,15 @@ part port-plate-t6308 243.281 3.098 -185.884 210 0.52 0.055 0.01 0 0.25 70 stack
 part port-road-tractor 289.6 2.5 -184 200 3.287 3.116 6.519 0 0.55 3849.134 stacks
 part port-road-tractor-paint 289.6 2.5 -184 200 2.496 2.942 6.238 0 0.55 1622.14 stacks 0.842 0.84 0.705
 part port-road-tractor-name-ridgeway 289.6 2.5 -184 200 2.474 1.731 6.239 0 0.55 400 stacks
-part port-plate-t0295 288.498 3.156 -187.027 200 0.52 0.055 0.01 0 0.25 70 stacks
-part port-plate-t0295 290.502 3.098 -181.522 380 0.52 0.055 0.01 0 0.25 70 stacks
+part port-plate-t7733 288.498 3.156 -187.027 200 0.52 0.055 0.01 0 0.25 70 stacks
+part port-plate-t7733 290.502 3.098 -181.522 380 0.52 0.055 0.01 0 0.25 70 stacks
 part port-tyres 292.6 2.5 -193.6 20 3.218 1.409 2.675 0 0.289 2058.091 stacks
 part port-drum-field 243.4 2.5 -196 86 5.29 0.997 3.538 0 0.391 3400.416 stacks 0.22 0.22 0.24
-part port-truck-rigid 237 2.5 -192 28 2.812 2.66 7.981 0 0.502 5145.248 stacks 0.798 0.756 0.67
-part port-plate-c3127 238.843 2.93 -188.534 28 0.46 0.055 0.01 0 0.25 70 stacks
-part port-plate-c3127 235.467 3.44 -195.523 208 0.46 0.055 0.01 0 0.25 70 stacks
+part port-truck-rigid 237 2.5 -192 28 3.287 3.116 8.199 0 0.55 5197.364 stacks
+part port-truck-rigid-paint 237 2.5 -192 28 2.496 2.942 7.918 0 0.55 1622.14 stacks 0.823 0.784 0.705
+part port-truck-load-blocks 237 2.5 -192 28 2.57 2.166 7.259 0 0.55 3339.847 stacks
+part port-plate-t5120 238.907 3.156 -188.414 28 0.52 0.055 0.01 0 0.25 70 stacks
+part port-plate-t5120 235.194 3.098 -195.397 208 0.52 0.055 0.01 0 0.25 70 stacks
 part port-box-plain 239.8 2.5 -213.4 88 12.268 2.591 2.438 0 0.651 7949.5 fill 0.82 0.46 0.28
 part port-box-feeder 239.4 2.5 -226.4 92 6.134 2.591 2.438 0 0.429 3962.4 fill 0.34 0.54 0.38
 part port-timber-stack 251.6 2.5 -214.6 90 5.848 2.3 2.577 0 0.417 3781.958 fill 0.58 0.46 0.36
@@ -3742,9 +3808,10 @@ part port-scrap 364 2.5 -227.6 62 12.8 3.847 7.939 0 0.669 8320 fill 0.84 0.8 0.
 part port-box-plain 374.6 2.5 -224 84 12.268 2.591 2.438 0 0.651 7949.5 fill 0.82 0.46 0.28
 part port-box-plain 314.6 2.5 -237 332 12.268 2.591 2.438 0 0.651 7949.5 fill 0.7 0.73 0.76
 part port-wheel-loader 342 2.5 -220.4 96 5.029 3.595 9.887 0 0.529 5628.097 fill 0.84 0.8 0.72
-part port-truck-rigid 308.2 2.5 -228.4 65 2.812 2.66 7.981 0 0.502 5145.248 fill 0.606 0.169 0.06
-part port-plate-c0752 311.757 2.93 -226.741 65 0.46 0.055 0.01 0 0.25 70 fill
-part port-plate-c0752 304.856 3.44 -230.291 245 0.46 0.055 0.01 0 0.25 70 fill
+part port-truck-rigid 308.2 2.5 -228.4 65 3.287 3.116 8.199 0 0.55 5197.364 fill
+part port-truck-rigid-paint 308.2 2.5 -228.4 65 2.496 2.942 7.918 0 0.55 1622.14 fill 0.633 0.2 0.088
+part port-plate-t4461 311.881 3.156 -226.684 65 0.52 0.055 0.01 0 0.25 70 fill
+part port-plate-t4461 304.713 3.098 -230.026 245 0.52 0.055 0.01 0 0.25 70 fill
 part port-tyres 370.69 2.5 -227.23 50 3.218 1.409 2.675 0 0.289 2058.091 fill
 part port-car-sedan-plain 313.17 2.5 -218.81 354.9 2.074 1.43 4.453 0 0.354 1700 fill
 part port-car-sedan-plain-paint 313.17 2.5 -218.81 354.9 1.718 1.463 4.321 0 0.354 1700 fill 0.816 0.815 0.794
@@ -3779,9 +3846,10 @@ part port-car-sedan-door 328.78 2.5 -219.26 4.1 1.71 1.389 1.926 0 0.354 400 fil
 part port-plate-p0892 328.939 2.999 -217.039 4.1 0.46 0.055 0.01 0 0.25 70 fill
 part port-plate-p0892 328.626 3.326 -221.406 184.1 0.46 0.055 0.01 0 0.25 70 fill
 part port-fuel-farm 287 2.55 -267.6 0 46.006 11.645 35.103 0 1.442 9000 fuel
-part port-truck-rigid 257.6 2.55 -268 1 2.812 2.66 7.981 0 0.502 5145.248 fuel 0.95 0.86 0.67
-part port-plate-c1186 257.669 2.98 -264.076 1 0.46 0.055 0.01 0 0.25 70 fuel
-part port-plate-c1186 257.833 3.49 -271.835 181 0.46 0.055 0.01 0 0.25 70 fuel
+part port-truck-rigid 257.6 2.55 -268 1 3.287 3.116 8.199 0 0.55 5197.364 fuel
+part port-truck-rigid-paint 257.6 2.55 -268 1 2.496 2.942 7.918 0 0.55 1622.14 fuel 0.842 0.84 0.705
+part port-plate-t7733 257.671 3.206 -263.94 1 0.52 0.055 0.01 0 0.25 70 fuel
+part port-plate-t7733 257.533 3.148 -271.846 181 0.52 0.055 0.01 0 0.25 70 fuel
 part port-drum-field 256.4 2.55 -249.6 90 5.29 0.997 3.538 0 0.391 3400.416 fuel 0.82 0.46 0.28
 part port-power-house 289 3.1 -319.5 0 32.2 16.303 15.84 0 1.162 9000 fuel
 part port-drum-field 307.6 3.1 -313 90 5.29 0.997 3.538 0 0.391 3400.416 fuel 0.22 0.22 0.24
@@ -3934,21 +4002,26 @@ part port-car-hatch 48.02 2.5 -273.15 180 1.967 1.558 3.906 0 0.328 1700 sheds
 part port-car-hatch-paint 48.02 2.5 -273.15 180 1.993 1.525 3.9 0 0.328 1700 sheds 0.403 0.031 0.024
 part port-plate-p3305 48.02 2.94 -275.105 180 0.46 0.055 0.01 0 0.25 70 sheds
 part port-plate-p3305 48.02 3.215 -271.249 360 0.46 0.055 0.01 0 0.25 70 sheds
-part port-truck-rigid 184.42 2.5 -263.83 150 2.812 2.66 7.981 0 0.502 5145.248 sheds 0.798 0.756 0.67
-part port-plate-c0918 186.383 2.93 -267.229 150 0.46 0.055 0.01 0 0.25 70 sheds
-part port-plate-c0918 182.245 3.44 -260.663 330 0.46 0.055 0.01 0 0.25 70 sheds
-part port-truck-rigid 203.05 2.5 -264.09 150 2.812 2.66 7.981 0 0.502 5145.248 sheds 0.126 0.28 0.594
-part port-plate-c1186 205.013 2.93 -267.489 150 0.46 0.055 0.01 0 0.25 70 sheds
-part port-plate-c1186 200.875 3.44 -260.923 330 0.46 0.055 0.01 0 0.25 70 sheds
-part port-truck-rigid 170.41 2.5 -263.57 150 2.812 2.66 7.981 0 0.502 5145.248 sheds 0.95 0.945 0.931
-part port-plate-c3127 172.373 2.93 -266.969 150 0.46 0.055 0.01 0 0.25 70 sheds
-part port-plate-c3127 168.235 3.44 -260.403 330 0.46 0.055 0.01 0 0.25 70 sheds
+part port-truck-rigid 184.42 2.5 -263.83 150 3.287 3.116 8.199 0 0.55 5197.364 sheds
+part port-truck-rigid-paint 184.42 2.5 -263.83 150 2.496 2.942 7.918 0 0.55 1622.14 sheds 0.823 0.784 0.705
+part port-plate-t6308 186.45 3.156 -267.347 150 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t6308 182.496 3.098 -260.498 330 0.52 0.055 0.01 0 0.25 70 sheds
+part port-truck-rigid 203.05 2.5 -264.09 150 3.287 3.116 8.199 0 0.55 5197.364 sheds
+part port-truck-rigid-paint 203.05 2.5 -264.09 150 2.496 2.942 7.918 0 0.55 1622.14 sheds 0.159 0.31 0.628
+part port-truck-load-sacks 203.05 2.5 -264.09 150 2.764 2.147 7.833 0 0.55 3629.774 sheds
+part port-plate-t7733 205.081 3.156 -267.607 150 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t7733 201.127 3.098 -260.758 330 0.52 0.055 0.01 0 0.25 70 sheds
+part port-truck-rigid 170.41 2.5 -263.57 150 3.287 3.116 8.199 0 0.55 5197.364 sheds
+part port-truck-rigid-paint 170.41 2.5 -263.57 150 2.496 2.942 7.918 0 0.55 1622.14 sheds 0.804 0.803 0.78
+part port-truck-load-sacks 170.41 2.5 -263.57 150 2.764 2.147 7.833 0 0.55 3629.774 sheds
+part port-plate-t0295 172.44 3.156 -267.087 150 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t0295 168.487 3.098 -260.238 330 0.52 0.055 0.01 0 0.25 70 sheds
 part port-road-tractor 195.51 2.5 -267.04 150 3.287 3.116 6.519 0 0.55 3849.134 sheds
 part port-road-tractor-paint 195.51 2.5 -267.04 150 2.496 2.942 6.238 0 0.55 1622.14 sheds 0.842 0.84 0.705
 part port-road-tractor-door 195.51 2.5 -267.04 150 2.493 2.691 5.884 0 0.55 400 sheds 0.13 0.135 0.145
 part port-road-tractor-name-tern 195.51 2.5 -267.04 150 2.474 1.731 6.239 0 0.55 400 sheds
-part port-plate-t6308 197.12 3.156 -269.829 150 0.52 0.055 0.01 0 0.25 70 sheds
-part port-plate-t6308 194.191 3.098 -264.756 330 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t5120 197.12 3.156 -269.829 150 0.52 0.055 0.01 0 0.25 70 sheds
+part port-plate-t5120 194.191 3.098 -264.756 330 0.52 0.055 0.01 0 0.25 70 sheds
 part port-box-plain 236.6 2.5 -262 90 12.268 2.591 2.438 0 0.651 7949.5 fill 0.48 0.7 0.68
 part port-box-plain 233 2.5 -274.6 2 12.268 2.591 2.438 0 0.651 7949.5 fill 0.82 0.46 0.28
 part port-lean-to 232.6 2.5 -262.4 270 12.069 4.404 5.179 0 0.646 7835.739 fill 0.82 0.46 0.28
@@ -3967,18 +4040,22 @@ part port-car-hatch 225.79 2.5 -249.94 268 1.967 1.558 3.906 0 0.328 1700 fill
 part port-car-hatch-paint 225.79 2.5 -249.94 268 1.993 1.525 3.9 0 0.328 1700 fill 0.137 0.142 0.15
 part port-plate-p0336 223.836 2.94 -250.008 268 0.46 0.055 0.01 0 0.25 70 fill
 part port-plate-p0336 227.69 3.215 -249.874 448 0.46 0.055 0.01 0 0.25 70 fill
-part port-skeletal-trailer 166.6 2.5 -248.17 89.1 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 166.6 2.5 -248.17 89.1 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c4463 160.418 3.165 -248.267 269.1 0.46 0.055 0.01 0 0.25 70 sheds
-part port-skeletal-trailer 180 2.5 -248.37 91 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 180 2.5 -248.37 91 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c3127 173.818 3.165 -248.262 271 0.46 0.055 0.01 0 0.25 70 sheds
-part port-skeletal-trailer 193 2.5 -248.39 89 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 193 2.5 -248.39 89 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c0752 186.818 3.165 -248.498 269 0.46 0.055 0.01 0 0.25 70 sheds
-part port-skeletal-trailer 207.4 2.5 -248.36 90.8 2.47 1.635 12.48 0 0.659 8102.25 sheds 1 0.99 0.97
-part port-trailer-legs-down 207.4 2.5 -248.36 90.8 2.2 1.103 5.923 0 0.216 900 sheds 1 0.99 0.97
-part port-plate-c0918 201.218 3.165 -248.274 270.8 0.46 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 166.6 2.5 -248.17 89.1 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 166.6 2.5 -248.17 89.1 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 166.6 2.5 -248.17 89.1 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.2 0.04 0.024
+part port-plate-t4461 160.417 3.165 -248.267 269.1 0.52 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 180 2.5 -248.37 91 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 180 2.5 -248.37 91 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 180 2.5 -248.37 91 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.2 0.04 0.024
+part port-plate-t5120 173.817 3.165 -248.262 271 0.52 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 193 2.5 -248.39 89 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 193 2.5 -248.39 89 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 193 2.5 -248.39 89 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.2 0.04 0.024
+part port-plate-t1846 186.817 3.165 -248.498 269 0.52 0.055 0.01 0 0.25 70 sheds
+part port-skeletal-trailer 207.4 2.5 -248.36 90.8 2.5 1.624 12.43 0 0.657 8071.05 sheds
+part port-trailer-legs-down 207.4 2.5 -248.36 90.8 2.196 1.114 5.756 0 0.657 900 sheds
+part port-skeletal-trailer-paint 207.4 2.5 -248.36 90.8 2.47 1.528 12.402 0 0.657 8008.52 sheds 0.2 0.04 0.024
+part port-plate-t0295 201.217 3.165 -248.274 270.8 0.52 0.055 0.01 0 0.25 70 sheds
 part port-box-plain 180 4.035 -248.37 0 12.268 2.591 2.438 0 0.651 7949.5 sheds 0.7 0.73 0.76
 part port-car-hatch 118.12 2.5 -250.05 0 1.967 1.558 3.906 0 0.328 1700 sheds
 part port-car-hatch-paint 118.12 2.5 -250.05 0 1.993 1.525 3.9 0 0.328 1700 sheds 0.142 0.021 0.026
@@ -4054,22 +4131,24 @@ part port-skip 426 2.5 -31.6 4 3.51 1.709 1.916 0 0.308 2281.5 quay 0.34 0.54 0.
 part port-road-tractor 120 2.62 -296 270.6 3.287 3.116 6.519 0 0.55 3849.134 road
 part port-road-tractor-paint 120 2.62 -296 270.6 2.496 2.942 6.238 0 0.55 1622.14 road 0.159 0.31 0.628
 part port-road-tractor-name-ridgeway 120 2.62 -296 270.6 2.474 1.731 6.239 0 0.55 400 road
-part port-plate-t4461 116.779 3.276 -295.966 270.6 0.52 0.055 0.01 0 0.25 70 road
-part port-plate-t4461 122.637 3.218 -296.028 450.6 0.52 0.055 0.01 0 0.25 70 road
-part port-skeletal-trailer 129.6 2.62 -296.1 270.6 2.47 1.635 12.48 0 0.659 8102.25 road 1 0.99 0.97
-part port-trailer-legs-down 129.6 2.62 -296.1 270.6 2.2 1.103 5.923 0 0.216 900 road 1 0.99 0.97
-part port-plate-c4409 135.783 3.285 -296.165 450.6 0.46 0.055 0.01 0 0.25 70 road
+part port-plate-t7733 116.779 3.276 -295.966 270.6 0.52 0.055 0.01 0 0.25 70 road
+part port-plate-t7733 122.637 3.218 -296.028 450.6 0.52 0.055 0.01 0 0.25 70 road
+part port-skeletal-trailer 129.6 2.62 -296.1 270.6 2.5 1.624 12.43 0 0.657 8071.05 road
+part port-trailer-legs-down 129.6 2.62 -296.1 270.6 2.196 1.114 5.756 0 0.657 900 road
+part port-skeletal-trailer-paint 129.6 2.62 -296.1 270.6 2.47 1.528 12.402 0 0.657 8008.52 road 0.15 0.155 0.16
+part port-plate-t4461 135.783 3.285 -296.165 450.6 0.52 0.055 0.01 0 0.25 70 road
 part port-box-haven 129.6 4.155 -296.1 180.6 12.268 2.591 2.497 0 0.652 7962.5 road
 part port-road-tractor 140.4 2.62 -296 269.2 3.287 3.116 6.519 0 0.55 3849.134 road
 part port-road-tractor-paint 140.4 2.62 -296 269.2 2.496 2.942 6.238 0 0.55 1622.14 road 0.842 0.84 0.705
 part port-road-tractor-bumper 140.4 2.62 -296 269.2 2.499 0.933 6.437 0 0.55 1624.053 road 0.842 0.84 0.705
 part port-road-tractor-beacons 140.4 2.62 -296 269.2 2.088 3.322 4.82 0 0.55 400 road
 part port-road-tractor-name-tern 140.4 2.62 -296 269.2 2.474 1.731 6.239 0 0.55 400 road
-part port-plate-t7733 137.179 3.276 -296.045 269.2 0.52 0.055 0.01 0 0.25 70 road
-part port-plate-t7733 143.037 3.218 -295.963 449.2 0.52 0.055 0.01 0 0.25 70 road
-part port-skeletal-trailer 150 2.62 -296.1 269.2 2.47 1.635 12.48 0 0.659 8102.25 road 1 0.99 0.97
-part port-trailer-legs-down 150 2.62 -296.1 269.2 2.2 1.103 5.923 0 0.216 900 road 1 0.99 0.97
-part port-plate-c4463 156.182 3.285 -296.014 449.2 0.46 0.055 0.01 0 0.25 70 road
+part port-plate-t1846 137.179 3.276 -296.045 269.2 0.52 0.055 0.01 0 0.25 70 road
+part port-plate-t1846 143.037 3.218 -295.963 449.2 0.52 0.055 0.01 0 0.25 70 road
+part port-skeletal-trailer 150 2.62 -296.1 269.2 2.5 1.624 12.43 0 0.657 8071.05 road
+part port-trailer-legs-down 150 2.62 -296.1 269.2 2.196 1.114 5.756 0 0.657 900 road
+part port-skeletal-trailer-paint 150 2.62 -296.1 269.2 2.47 1.528 12.402 0 0.657 8008.52 road 0.2 0.04 0.024
+part port-plate-t6308 156.183 3.285 -296.014 449.2 0.52 0.055 0.01 0 0.25 70 road
 part port-box-plain 150 4.155 -296.1 179.2 12.268 2.591 2.438 0 0.651 7949.5 road 0.82 0.46 0.28
 part port-car-hatch 9.9 2.5 -287.6 89.4 1.967 1.558 3.906 0 0.328 1700 road
 part port-car-hatch-paint 9.9 2.5 -287.6 89.4 1.993 1.525 3.9 0 0.328 1700 road 0.501 0.51 0.519
@@ -4105,19 +4184,24 @@ part yard-supplies-covered -11.8 2 -202.4 88 4.03 2.13 2.35 0 0.3 420 ferry
 part port-drum-field -14.4 2 -208.4 2 5.29 0.997 3.538 0 0.391 3400.416 ferry 0.24 0.42 0.7
 part port-ferry-cart -20.4 2 -182.6 30 4.278 1.548 1.212 0 0.299 2170.35 ferry
 part yard-forklift -21.6 2 -194.2 100 1.15 2.14 3.71 0 0.3 420 ferry
-part port-skeletal-trailer -6 2 -222.4 24 2.47 1.635 12.48 0 0.659 8102.25 ferry 1 0.99 0.97
-part port-trailer-legs-down -6 2 -222.4 24 2.2 1.103 5.923 0 0.216 900 ferry 1 0.99 0.97
-part port-plate-c1186 -8.515 2.665 -228.048 204 0.46 0.055 0.01 0 0.25 70 ferry
-part port-skeletal-trailer -10.4 2 -223 25 2.47 1.635 12.48 0 0.659 8102.25 ferry 1 0.99 0.97
-part port-trailer-legs-down -10.4 2 -223 25 2.2 1.103 5.923 0 0.216 900 ferry 1 0.99 0.97
-part port-plate-c4409 -13.013 2.665 -228.604 205 0.46 0.055 0.01 0 0.25 70 ferry
-part port-skeletal-trailer -15.2 2 -222 23 2.47 1.635 12.48 0 0.659 8102.25 ferry 1 0.99 0.97
-part port-trailer-legs-down -15.2 2 -222 23 2.2 1.103 5.923 0 0.216 900 ferry 1 0.99 0.97
-part port-plate-c0918 -17.616 2.665 -227.691 203 0.46 0.055 0.01 0 0.25 70 ferry
+part port-skeletal-trailer -6 2 -222.4 24 2.5 1.624 12.43 0 0.657 8071.05 ferry
+part port-trailer-legs-down -6 2 -222.4 24 2.196 1.114 5.756 0 0.657 900 ferry
+part port-skeletal-trailer-paint -6 2 -222.4 24 2.47 1.528 12.402 0 0.657 8008.52 ferry 0.028 0.08 0.19
+part port-plate-t6308 -8.515 2.665 -228.049 204 0.52 0.055 0.01 0 0.25 70 ferry
+part port-skeletal-trailer -10.4 2 -223 25 2.5 1.624 12.43 0 0.657 8071.05 ferry
+part port-trailer-legs-down -10.4 2 -223 25 2.196 1.114 5.756 0 0.657 900 ferry
+part port-skeletal-trailer-paint -10.4 2 -223 25 2.47 1.528 12.402 0 0.657 8008.52 ferry 0.028 0.08 0.19
+part port-plate-t4461 -13.013 2.665 -228.604 205 0.52 0.055 0.01 0 0.25 70 ferry
+part port-skeletal-trailer -15.2 2 -222 23 2.5 1.624 12.43 0 0.657 8071.05 ferry
+part port-trailer-legs-down -15.2 2 -222 23 2.196 1.114 5.756 0 0.657 900 ferry
+part port-skeletal-trailer-paint -15.2 2 -222 23 2.47 1.528 12.402 0 0.657 8008.52 ferry 0.03 0.031 0.034
+part port-plate-t7733 -17.616 2.665 -227.692 203 0.52 0.055 0.01 0 0.25 70 ferry
 part port-box-plain -10.4 3.535 -223 115 12.268 2.591 2.438 0 0.651 7949.5 ferry 0.34 0.54 0.38
-part port-truck-rigid -6 2 -181 3 2.812 2.66 7.981 0 0.502 5145.248 ferry 0.95 0.86 0.67
-part port-plate-c4463 -5.795 2.43 -177.08 3 0.46 0.055 0.01 0 0.25 70 ferry
-part port-plate-c4463 -5.901 2.94 -184.84 183 0.46 0.055 0.01 0 0.25 70 ferry
+part port-truck-rigid -6 2 -181 3 3.287 3.116 8.199 0 0.55 5197.364 ferry
+part port-truck-rigid-paint -6 2 -181 3 2.496 2.942 7.918 0 0.55 1622.14 ferry 0.842 0.84 0.705
+part port-truck-load-timber -6 2 -181 3 2.57 2.406 7.442 0 0.55 3451.834 ferry
+part port-plate-t1846 -5.787 2.656 -176.945 3 0.52 0.055 0.01 0 0.25 70 ferry
+part port-plate-t1846 -6.201 2.598 -184.842 183 0.52 0.055 0.01 0 0.25 70 ferry
 part port-pickup -20.6 2 -212.6 92 2.103 1.796 5.56 0 0.399 3518.467 ferry 0.95 0.86 0.67
 part port-plate-p1068 -17.969 2.68 -212.692 92 0.46 0.055 0.01 0 0.25 70 ferry
 part port-plate-p1068 -23.229 2.775 -212.508 272 0.46 0.055 0.01 0 0.25 70 ferry
@@ -4398,9 +4482,11 @@ part port-plate-p3305 -165.753 2.965 -190.965 206 0.46 0.055 0.01 0 0.25 70 town
 part port-minibus -160.4 2.13 -190.8 212 2.224 2.38 5.391 0 0.398 3500.692 town 0.665 0.69 0.708
 part port-plate-h250 -161.828 2.69 -193.086 212 0.46 0.055 0.01 0 0.25 70 town
 part port-plate-h250 -158.991 3.105 -188.546 392 0.46 0.055 0.01 0 0.25 70 town
-part port-truck-rigid -155.2 2.06 -193.8 29 2.812 2.66 7.981 0 0.502 5145.248 town 0.126 0.28 0.594
-part port-plate-c0752 -153.297 2.49 -190.367 29 0.46 0.055 0.01 0 0.25 70 town
-part port-plate-c0752 -156.794 3 -197.295 209 0.46 0.055 0.01 0 0.25 70 town
+part port-truck-rigid -155.2 2.06 -193.8 29 3.287 3.116 8.199 0 0.55 5197.364 town
+part port-truck-rigid-paint -155.2 2.06 -193.8 29 2.496 2.942 7.918 0 0.55 1622.14 town 0.159 0.31 0.628
+part port-truck-load-blocks -155.2 2.06 -193.8 29 2.57 2.166 7.259 0 0.55 3339.847 town
+part port-plate-t6308 -153.231 2.716 -190.248 29 0.52 0.055 0.01 0 0.25 70 town
+part port-plate-t6308 -157.065 2.658 -197.165 209 0.52 0.055 0.01 0 0.25 70 town
 part port-lean-to -106.6 0.94 -181.2 120 12.069 4.404 5.179 0 0.646 7835.739 landing
 part port-lean-to -109.3 0.91 -176.6 300 12.069 4.404 5.179 0 0.646 7835.739 landing 0.82 0.46 0.28
 part port-pirogue -108.2 0.95 -178.8 30 2.096 1.626 11.189 1.6 0.555 6093.774 landing
@@ -4762,9 +4848,11 @@ part port-car-sedan-plain-paint -347.5 3.5 -113.7 310 1.718 1.463 4.321 0 0.354 
 part port-car-sedan-flaps -347.5 3.5 -113.7 310 1.637 0.355 3.293 0 0.354 400 road
 part port-plate-p2683 -349.206 3.999 -112.269 310 0.46 0.055 0.01 0 0.25 70 road
 part port-plate-p2683 -345.852 4.326 -115.083 490 0.46 0.055 0.01 0 0.25 70 road
-part port-truck-rigid -239.1 4.29 -186.3 121 2.812 2.66 7.981 -1.3 0.502 5145.248 road 0.95 0.86 0.67
-part port-plate-c1186 -235.745 4.809 -188.316 121 0.46 0.055 0.01 -1.3 0.25 70 road
-part port-plate-c1186 -242.555 5.143 -184.574 301 0.46 0.055 0.01 1.3 0.25 70 road
+part port-truck-rigid -239.1 4.29 -186.3 121 3.287 3.116 8.199 -1.3 0.55 5197.364 road
+part port-truck-rigid-paint -239.1 4.29 -186.3 121 2.496 2.942 7.918 -1.3 0.55 1622.14 road 0.842 0.84 0.705
+part port-truck-load-sacks -239.1 4.29 -186.3 121 2.764 2.147 7.833 -1.3 0.55 3629.774 road
+part port-plate-t1846 -235.633 5.038 -188.383 121 0.52 0.055 0.01 -1.3 0.25 70 road
+part port-plate-t1846 -242.408 4.801 -184.312 301 0.52 0.055 0.01 1.3 0.25 70 road
 part port-pickup -189.73 3.84 -217.9 216 2.103 1.796 5.56 1 0.399 3518.467 road 0.126 0.28 0.594
 part port-plate-p2683 -191.284 4.474 -220.039 216 0.46 0.055 0.01 1 0.25 70 road
 part port-plate-p2683 -188.192 4.661 -215.783 396 0.46 0.055 0.01 -1 0.25 70 road
@@ -6390,6 +6478,7 @@ body 165.3 3.4 -96.3 5.2 1.8 2.6 358 0
 body 172.2 3.4 -95.4 5.2 1.8 2.6 4 0
 body 141.5 3.8 -117 2.5 2.6 7.9 181 0
 body 149 3.8 -117.6 2.5 2.6 7.9 177 0
+body 155 4.85 -118.6 2.5 2.7 12.4 2 0
 body 168.2 3.57 -93.3 1.15 2.14 3.71 70 0
 body 131.6 3.354 -99.6 3.51 1.709 1.916 95 0
 body 158.5 7.3 -64 55.8 9.6 20.8 0 0
@@ -6423,6 +6512,7 @@ body 170.2 3.35 -125.2 12.1 1.7 2.6 2 0
 body 172 3.35 -111.3 12.1 1.7 2.6 359 0
 body 184.3 5.7 -106 1.8 6.4 3.6 200 0
 body 184.3 3.35 -93.6 12.1 1.7 2.6 88 0
+body 184.8 4.85 -122.6 2.5 2.7 12.4 178 0
 body 164.23 3.55 -127.91 3.3 2.1 1.9 20 0
 body 46.2 3.85 -126.9 15.4 2.7 2.5 2 0
 body 63.6 3.85 -127.4 15.4 2.7 2.5 358.5 0
@@ -8011,39 +8101,46 @@ body -258.167 3.6 99.353 9 2.2 2.2 5.5 0
 call -
 call cargo-2
 part port-yard-tractor 389.4 2.5 -10.4 90 2.979 3.205 5.499 0 0.402 3558.474 quay
-part port-skeletal-trailer 380.6 2.5 -10.4 90 2.47 1.635 12.48 0 0.659 8102.25 quay 1 0.99 0.97
-part port-trailer-legs-down 380.6 2.5 -10.4 90 2.2 1.103 5.923 0 0.216 900 quay 1 0.99 0.97
-part port-plate-c0752 374.417 3.165 -10.4 270 0.46 0.055 0.01 0 0.25 70 quay
+part port-skeletal-trailer 380.6 2.5 -10.4 90 2.5 1.624 12.43 0 0.657 8071.05 quay
+part port-trailer-legs-down 380.6 2.5 -10.4 90 2.196 1.114 5.756 0 0.657 900 quay
+part port-skeletal-trailer-paint 380.6 2.5 -10.4 90 2.47 1.528 12.402 0 0.657 8008.52 quay 0.2 0.04 0.024
+part port-plate-t4461 374.417 3.165 -10.4 270 0.52 0.055 0.01 0 0.25 70 quay
 part port-box-saltbay 380.6 4.035 -10.4 0 12.268 2.896 2.438 0 0.651 7949.5 quay
 part port-yard-tractor 353.399 2.5 -10.812 91 2.979 3.205 5.499 0 0.402 3558.474 quay
 part port-yard-number-01 353.399 2.5 -10.812 91 2.397 2.981 4.749 0 0.402 400 quay
-part port-skeletal-trailer 344.6 2.5 -10.658 91 2.47 1.635 12.48 0 0.659 8102.25 quay 1 0.99 0.97
-part port-trailer-legs-down 344.6 2.5 -10.658 91 2.2 1.103 5.923 0 0.216 900 quay 1 0.99 0.97
-part port-plate-c4463 338.418 3.165 -10.55 271 0.46 0.055 0.01 0 0.25 70 quay
+part port-skeletal-trailer 344.6 2.5 -10.658 91 2.5 1.624 12.43 0 0.657 8071.05 quay
+part port-trailer-legs-down 344.6 2.5 -10.658 91 2.196 1.114 5.756 0 0.657 900 quay
+part port-skeletal-trailer-paint 344.6 2.5 -10.658 91 2.47 1.528 12.402 0 0.657 8008.52 quay 0.028 0.08 0.19
+part port-plate-t1846 338.418 3.165 -10.55 271 0.52 0.055 0.01 0 0.25 70 quay
 part port-yard-tractor 344.399 2.5 -14.488 89 2.979 3.205 5.499 0 0.402 3558.474 quay
 part port-yard-number-02 344.399 2.5 -14.488 89 2.395 2.981 4.747 0 0.402 400 quay
-part port-skeletal-trailer 335.6 2.5 -14.642 89 2.47 1.635 12.48 0 0.659 8102.25 quay 1 0.99 0.97
-part port-trailer-legs-down 335.6 2.5 -14.642 89 2.2 1.103 5.923 0 0.216 900 quay 1 0.99 0.97
-part port-plate-c4409 329.418 3.165 -14.75 269 0.46 0.055 0.01 0 0.25 70 quay
+part port-skeletal-trailer 335.6 2.5 -14.642 89 2.5 1.624 12.43 0 0.657 8071.05 quay
+part port-trailer-legs-down 335.6 2.5 -14.642 89 2.196 1.114 5.756 0 0.657 900 quay
+part port-skeletal-trailer-paint 335.6 2.5 -14.642 89 2.47 1.528 12.402 0 0.657 8008.52 quay 0.028 0.08 0.19
+part port-plate-t0295 329.418 3.165 -14.75 269 0.52 0.055 0.01 0 0.25 70 quay
 part port-box-leased 335.6 4.035 -14.642 -1 12.268 2.591 2.438 0 0.651 7949.5 quay
 part port-yard-tractor 317.4 2.5 -8.6 90 2.979 3.205 5.499 0 0.402 3558.474 quay
 part port-yard-number-03 317.4 2.5 -8.6 90 2.395 2.981 4.747 0 0.402 400 quay
-part port-skeletal-trailer 308.6 2.5 -8.6 90 2.47 1.635 12.48 0 0.659 8102.25 quay 1 0.99 0.97
-part port-trailer-legs-down 308.6 2.5 -8.6 90 2.2 1.103 5.923 0 0.216 900 quay 1 0.99 0.97
-part port-plate-c1186 302.417 3.165 -8.6 270 0.46 0.055 0.01 0 0.25 70 quay
+part port-skeletal-trailer 308.6 2.5 -8.6 90 2.5 1.624 12.43 0 0.657 8071.05 quay
+part port-trailer-legs-down 308.6 2.5 -8.6 90 2.196 1.114 5.756 0 0.657 900 quay
+part port-skeletal-trailer-paint 308.6 2.5 -8.6 90 2.47 1.528 12.402 0 0.657 8008.52 quay 0.15 0.155 0.16
+part port-plate-t6308 302.417 3.165 -8.6 270 0.52 0.055 0.01 0 0.25 70 quay
 part port-box-plain 308.6 4.035 -8.6 0 12.268 2.591 2.438 0 0.651 7949.5 quay 0.82 0.46 0.28
 part port-yard-tractor 322.4 2.5 -39 90 2.979 3.205 5.499 0 0.402 3558.474 quay
 part port-yard-number-05 322.4 2.5 -39 90 2.395 2.981 4.747 0 0.402 400 quay
-part port-skeletal-trailer 313.6 2.5 -39 90 2.47 1.635 12.48 0 0.659 8102.25 quay 1 0.99 0.97
-part port-trailer-legs-down 313.6 2.5 -39 90 2.2 1.103 5.923 0 0.216 900 quay 1 0.99 0.97
-part port-plate-c3127 307.417 3.165 -39 270 0.46 0.055 0.01 0 0.25 70 quay
+part port-skeletal-trailer 313.6 2.5 -39 90 2.5 1.624 12.43 0 0.657 8071.05 quay
+part port-trailer-legs-down 313.6 2.5 -39 90 2.196 1.114 5.756 0 0.657 900 quay
+part port-skeletal-trailer-paint 313.6 2.5 -39 90 2.47 1.528 12.402 0 0.657 8008.52 quay 0.03 0.031 0.034
+part port-plate-t5120 307.417 3.165 -39 270 0.52 0.055 0.01 0 0.25 70 quay
 part port-box-northlight 313.6 4.035 -39 0 12.268 2.896 2.438 0 0.651 7949.5 quay
 part port-mobile-spares 351.906 2.5 -25.116 12 1.222 0.662 1.222 0 0.163 793.975 quay 0.82 0.46 0.28
 part port-mobile-spares 353.207 2.5 -25.198 2 1.222 0.662 1.222 0 0.163 793.975 quay 0.24 0.42 0.7
 part port-tent 330.5 2.5 -25 0 3.03 3.36 3.129 0 0.3 2184 quay
-part port-truck-rigid 258 2.5 -6.6 92 2.812 2.66 7.981 0 0.502 5145.248 quay 0.95 0.86 0.67
-part port-plate-c0752 261.923 2.93 -6.737 92 0.46 0.055 0.01 0 0.25 70 quay
-part port-plate-c0752 254.162 3.44 -6.766 272 0.46 0.055 0.01 0 0.25 70 quay
+part port-truck-rigid 258 2.5 -6.6 92 3.287 3.116 8.199 0 0.55 5197.364 quay
+part port-truck-rigid-paint 258 2.5 -6.6 92 2.496 2.942 7.918 0 0.55 1622.14 quay 0.842 0.84 0.705
+part port-truck-load-timber 258 2.5 -6.6 92 2.57 2.406 7.442 0 0.55 3451.834 quay
+part port-plate-t4461 262.059 3.156 -6.742 92 0.52 0.055 0.01 0 0.25 70 quay
+part port-plate-t4461 254.155 3.098 -6.466 272 0.52 0.055 0.01 0 0.25 70 quay
 part port-pickup 278.5 2.5 -7.4 94 2.103 1.796 5.56 0 0.399 3518.467 quay 0.95 0.945 0.931
 part port-plate-p1740 281.127 3.18 -7.584 94 0.46 0.055 0.01 0 0.25 70 quay
 part port-plate-p1740 275.875 3.275 -7.216 274 0.46 0.055 0.01 0 0.25 70 quay
@@ -8077,12 +8174,16 @@ body 366 3.54 -29.3 12.5 2.08 6.7 1 0
 body 396.5 3.02 -29.5 12.5 1.04 6.7 -2 0
 call -
 call cargo-1
-part port-truck-rigid 74.5 2.5 -4.8 91 2.812 2.66 7.981 0 0.502 5145.248 quay 0.126 0.28 0.594
-part port-plate-c0918 78.424 2.93 -4.869 91 0.46 0.055 0.01 0 0.25 70 quay
-part port-plate-c0918 70.665 3.44 -5.033 271 0.46 0.055 0.01 0 0.25 70 quay
-part port-truck-rigid 60.5 2.5 -6 87 2.812 2.66 7.981 0 0.502 5145.248 quay 0.95 0.86 0.67
-part port-plate-c1186 64.42 2.93 -5.795 87 0.46 0.055 0.01 0 0.25 70 quay
-part port-plate-c1186 56.691 3.44 -6.5 267 0.46 0.055 0.01 0 0.25 70 quay
+part port-truck-rigid 74.5 2.5 -4.8 91 3.287 3.116 8.199 0 0.55 5197.364 quay
+part port-truck-rigid-paint 74.5 2.5 -4.8 91 2.496 2.942 7.918 0 0.55 1622.14 quay 0.159 0.31 0.628
+part port-truck-load-blocks 74.5 2.5 -4.8 91 2.57 2.166 7.259 0 0.55 3339.847 quay
+part port-plate-t1846 78.56 3.156 -4.871 91 0.52 0.055 0.01 0 0.25 70 quay
+part port-plate-t1846 70.654 3.098 -4.733 271 0.52 0.055 0.01 0 0.25 70 quay
+part port-truck-rigid 60.5 2.5 -6 87 3.287 3.116 8.199 0 0.55 5197.364 quay
+part port-truck-rigid-paint 60.5 2.5 -6 87 2.496 2.942 7.918 0 0.55 1622.14 quay 0.842 0.84 0.705
+part port-truck-load-sacks 60.5 2.5 -6 87 2.764 2.147 7.833 0 0.55 3629.774 quay
+part port-plate-t4461 64.555 3.156 -5.787 87 0.52 0.055 0.01 0 0.25 70 quay
+part port-plate-t4461 56.658 3.098 -6.201 267 0.52 0.055 0.01 0 0.25 70 quay
 part port-bags 63.049 2.5 -15.933 3 5.278 1.345 2.539 0 0.393 3423.542 quay
 part port-bags-paint 63.049 2.5 -15.933 3 5.419 1.798 2.849 0 0.339 2682.177 quay
 part port-bags 63.257 2.5 -12.838 0 5.278 1.345 2.539 0 0.393 3423.542 quay
@@ -8110,11 +8211,12 @@ part port-road-tractor 132.9 2.5 -27 90 3.287 3.116 6.519 0 0.55 3849.134 quay
 part port-road-tractor-paint 132.9 2.5 -27 90 2.496 2.942 6.238 0 0.55 1622.14 quay 0.569 0.076 0.052
 part port-road-tractor-bumper 132.9 2.5 -27 90 2.499 0.933 6.437 0 0.55 1624.053 quay 0.569 0.076 0.052
 part port-road-tractor-beacons 132.9 2.5 -27 90 2.088 3.322 4.82 0 0.55 400 quay
-part port-plate-t5120 136.121 3.156 -27 90 0.52 0.055 0.01 0 0.25 70 quay
-part port-plate-t5120 130.263 3.098 -27 270 0.52 0.055 0.01 0 0.25 70 quay
-part port-skeletal-trailer 124.8 2.5 -27 90 2.47 1.635 12.48 0 0.659 8102.25 quay 1 0.99 0.97
-part port-trailer-legs-down 124.8 2.5 -27 90 2.2 1.103 5.923 0 0.216 900 quay 1 0.99 0.97
-part port-plate-c3127 118.617 3.165 -27 270 0.46 0.055 0.01 0 0.25 70 quay
+part port-plate-t6308 136.121 3.156 -27 90 0.52 0.055 0.01 0 0.25 70 quay
+part port-plate-t6308 130.263 3.098 -27 270 0.52 0.055 0.01 0 0.25 70 quay
+part port-skeletal-trailer 124.8 2.5 -27 90 2.5 1.624 12.43 0 0.657 8071.05 quay
+part port-trailer-legs-down 124.8 2.5 -27 90 2.196 1.114 5.756 0 0.657 900 quay
+part port-skeletal-trailer-paint 124.8 2.5 -27 90 2.47 1.528 12.402 0 0.657 8008.52 quay 0.15 0.155 0.16
+part port-plate-t0295 118.617 3.165 -27 270 0.52 0.055 0.01 0 0.25 70 quay
 part port-rebar 124.8 4.035 -27 0 12.504 0.923 2.307 0 0.66 8126.498 quay
 body 74.5 3.8 -4.8 2.5 2.6 7.9 91 0
 body 60.5 3.8 -6 2.5 2.6 7.9 87 0
@@ -8135,9 +8237,11 @@ body 124.8 3.75 -27 2.47 0.75 12.4 90 0
 body 124.8 4.485 -27 12.1 0.9 2.2 0 0
 call -
 call cargo-free
-part port-truck-rigid 166 2.5 -5.6 92 2.812 2.66 7.981 0 0.502 5145.248 quay 0.907 0.479 0.037
-part port-plate-c4463 169.923 2.93 -5.737 92 0.46 0.055 0.01 0 0.25 70 quay
-part port-plate-c4463 162.162 3.44 -5.766 272 0.46 0.055 0.01 0 0.25 70 quay
+part port-truck-rigid 166 2.5 -5.6 92 3.287 3.116 8.199 0 0.55 5197.364 quay
+part port-truck-rigid-paint 166 2.5 -5.6 92 2.496 2.942 7.918 0 0.55 1622.14 quay 0.842 0.508 0.066
+part port-truck-load-sacks 166 2.5 -5.6 92 2.764 2.147 7.833 0 0.55 3629.774 quay
+part port-plate-t7733 170.059 3.156 -5.742 92 0.52 0.055 0.01 0 0.25 70 quay
+part port-plate-t7733 162.155 3.098 -5.466 272 0.52 0.055 0.01 0 0.25 70 quay
 part port-mobile-barrier 148.906 2.5 -9.814 12 2.399 0.985 0.638 0 0.245 1559.35 quay
 part port-mobile-barrier 152.486 2.5 -10.243 7 2.399 0.985 0.638 0 0.245 1559.35 quay
 part port-mobile-barrier 155.782 2.5 -11.128 14 2.399 0.985 0.638 0 0.245 1559.35 quay
@@ -8160,19 +8264,25 @@ part port-ferry-cart -295.742 2.5 111.501 11 4.278 1.548 1.212 0 0.299 2170.35 l
 part port-minibus -321.531 2.5 108.359 98 2.224 2.38 5.391 0 0.398 3500.692 liner 0.95 0.945 0.931
 part port-plate-h250 -318.861 3.06 107.984 98 0.46 0.055 0.01 0 0.25 70 liner
 part port-plate-h250 -324.163 3.475 108.729 278 0.46 0.055 0.01 0 0.25 70 liner
-part port-truck-rigid -365.572 2.5 121.921 98 2.812 2.66 7.981 0 0.502 5145.248 liner 0.95 0.945 0.931
-part port-plate-c4409 -361.685 2.93 121.374 98 0.46 0.055 0.01 0 0.25 70 liner
-part port-plate-c4409 -369.406 3.44 122.157 278 0.46 0.055 0.01 0 0.25 70 liner
-part port-truck-rigid -378.006 2.5 123.264 100 2.812 2.66 7.981 0 0.502 5145.248 liner 0.126 0.28 0.594
-part port-plate-c4463 -374.14 2.93 122.583 100 0.46 0.055 0.01 0 0.25 70 liner
-part port-plate-c4463 -381.83 3.44 123.634 280 0.46 0.055 0.01 0 0.25 70 liner
+part port-truck-rigid -365.572 2.5 121.921 98 3.287 3.116 8.199 0 0.55 5197.364 liner
+part port-truck-rigid-paint -365.572 2.5 121.921 98 2.496 2.942 7.918 0 0.55 1622.14 liner 0.804 0.803 0.78
+part port-truck-load-sacks -365.572 2.5 121.921 98 2.764 2.147 7.833 0 0.55 3629.774 liner
+part port-plate-t5120 -361.55 3.156 121.356 98 0.52 0.055 0.01 0 0.25 70 liner
+part port-plate-t5120 -369.381 3.098 122.456 278 0.52 0.055 0.01 0 0.25 70 liner
+part port-truck-rigid -378.006 2.5 123.264 100 3.287 3.116 8.199 0 0.55 5197.364 liner
+part port-truck-rigid-paint -378.006 2.5 123.264 100 2.496 2.942 7.918 0 0.55 1622.14 liner 0.159 0.31 0.628
+part port-truck-load-timber -378.006 2.5 123.264 100 2.57 2.406 7.442 0 0.55 3451.834 liner
+part port-plate-t7733 -374.007 3.156 122.559 100 0.52 0.055 0.01 0 0.25 70 liner
+part port-plate-t7733 -381.794 3.098 123.932 280 0.52 0.055 0.01 0 0.25 70 liner
 part yard-pallet-row -362.454 2.5 125.421 8 5.82 2.81 1.24 0 0.3 420 liner
 part port-bags -361.992 2.5 127.275 9 5.278 1.345 2.539 0 0.393 3423.542 liner
 part port-bags-paint -361.992 2.5 127.275 9 5.419 1.798 2.849 0 0.339 2682.177 liner
 part yard-forklift -370.901 2.5 127.113 188 1.15 2.14 3.71 0 0.3 420 liner
-part port-truck-rigid -392.812 2.5 129.283 98 2.812 2.66 7.981 0 0.502 5145.248 liner 0.09 0.239 0.111
-part port-plate-c3127 -388.925 2.93 128.737 98 0.46 0.055 0.01 0 0.25 70 liner
-part port-plate-c3127 -396.647 3.44 129.519 278 0.46 0.055 0.01 0 0.25 70 liner
+part port-truck-rigid -392.812 2.5 129.283 98 3.287 3.116 8.199 0 0.55 5197.364 liner
+part port-truck-rigid-paint -392.812 2.5 129.283 98 2.496 2.942 7.918 0 0.55 1622.14 liner 0.123 0.27 0.14
+part port-truck-load-sacks -392.812 2.5 129.283 98 2.764 2.147 7.833 0 0.55 3629.774 liner
+part port-plate-t4461 -388.791 3.156 128.718 98 0.52 0.055 0.01 0 0.25 70 liner
+part port-plate-t4461 -396.622 3.098 129.819 278 0.52 0.055 0.01 0 0.25 70 liner
 part port-tent -307.043 2.5 -83.459 14 3.03 3.36 3.129 0 0.3 2184 town
 part port-tent -303.599 2.5 -84.089 10 3.03 3.36 3.129 0 0.3 2184 town
 part port-notice-board -300.644 2.5 -84.615 20 2.44 2.22 0.4 0 0.248 1586 town
@@ -8323,9 +8433,11 @@ body -50.696 1.974 -145.591 3.339 1.548 1.206 -10 0
 body -50.823 1.974 -144.293 3.339 1.548 1.206 -14 0
 call -
 call lip
-part port-truck-rigid -12.8 1.462 -151 180 2.812 2.66 7.981 -3.75 0.502 5145.248 ferry 0.798 0.756 0.67
-part port-plate-c1186 -12.8 2.148 -154.889 180 0.46 0.055 0.01 -3.75 0.25 70 ferry
-part port-plate-c1186 -13.1 2.149 -147.117 360 0.46 0.055 0.01 3.75 0.25 70 ferry
+part port-truck-rigid -12.8 1.462 -151 180 3.287 3.116 8.199 -3.75 0.55 5197.364 ferry
+part port-truck-rigid-paint -12.8 1.462 -151 180 2.496 2.942 7.918 -3.75 0.55 1622.14 ferry 0.823 0.784 0.705
+part port-truck-load-sacks -12.8 1.462 -151 180 2.764 2.147 7.833 -3.75 0.55 3629.774 ferry
+part port-plate-t5120 -12.8 2.382 -155.009 180 0.52 0.055 0.01 -3.75 0.25 70 ferry
+part port-plate-t5120 -12.8 1.807 -147.122 360 0.52 0.055 0.01 3.75 0.25 70 ferry
 part yard-cases -5.2 1.2 -148 2 4.03 2.08 2.43 0 0.3 420 ferry
 body -12.8 2.762 -151 2.5 2.6 7.9 180 0
 body -5.2 2.24 -148 4.03 2.08 2.43 2 0
@@ -8417,6 +8529,10 @@ relief 1 Port / Town tin red
 relief 1 Port / Town tin zinc
 relief 0.35 Port / Town wet floor
 relief 1.42 Port / Tread
+relief 1 Port / Truck alloy
+relief 1 Port / Truck floor
+relief 1 Port / Truck load
+relief 0.2 Port / Truck sheet
 relief 1 Port / Vehicle print
 relief 1 Port / Vehicle prism
 relief 1 Port / Vehicle reflector

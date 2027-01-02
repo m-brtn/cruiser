@@ -252,7 +252,7 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
         Kind{"Cab enamel", 33},     Kind{"Chassis enamel", 31},    Kind{"Cab glass", 21, false, false, 95},
         Kind{"Cab pane", 30},       Kind{"Clear lens", 22},        Kind{"Coloured lens", 25},
         Kind{"Plated", 24},         Kind{"Bright trim", 24},       Kind{"Mirror glass", 24},
-        Kind{"Greased steel", 28},  Kind{"Moulded black", 27},     Kind{"Seat cloth", 29},
+        Kind{"Greased steel", 28},  Kind{"Truck alloy", 28},   Kind{"Moulded black", 27},     Kind{"Seat cloth", 29},
         Kind{"Cabin cloth", 29},
         Kind{"Broomed concrete", 1, true}, Kind{"Asphalt", 2, true},
         Kind{"Patched asphalt", 3, true},  Kind{"Coral gravel", 4, true},

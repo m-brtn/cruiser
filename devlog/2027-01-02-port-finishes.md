@@ -9,6 +9,7 @@ the colours of the picture were to stay as they are. So nothing in the light, th
   a badge. Lacquer, flakes, orange peel and dust come from the shader. Some have covers on their wheels, some alloys, some a plain bumper.
 - **Road tractor.** A cab with real gaps, a grille with a mesh behind it, tank, steps, air bottles, hoses and a fifth wheel. Hauliers, beacons, a painted bumper and a door from another lorry go by
   lot. The first painted bumper was thinned apart from the one under it, which came through in black shards. Both have the same triangles now.
+- **Lorries and trailers.** The dropside lorry carries sacks under a net, blocks, sawn pine or nothing. Trailers have painted frames in several colours and legs that are down when they stand alone.
 - **Ground.** At two metres a stone of the asphalt had one texel. A sheet is 1.28 m now and is laid in pieces that do not repeat. Cracks, joints, tyre marks and oil are drawn by the game.
 - **Boxes, sheds and posts.** Rust starts where the frame is welded and water stands. Zinc is dull, doors have cams, keepers and gaskets, and no two boxes of one line have the same age.
 
@@ -29,4 +30,4 @@ stacks by day, in low sun, at night and in rain.
 
 ## Still to come
 
-The hatchback, the small cars, minibuses, pickups, trucks and trailers are the old models. Two flat trailers stand without a tractor and with their legs wound up. The doors of the road tractor do not open.
+The hatchback, the small cars, minibuses and pickups are the old models. The doors of the road tractor do not open.
