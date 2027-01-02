@@ -251,7 +251,7 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
         Kind{"Pier boards", 0, false, true},    Kind{"End grain", 0, false, true},
         Kind{"Landing masonry", 0, false, true}, Kind{"Landing rock", 0, false, true},
         Kind{"Quarry stone", 0, false, true},   Kind{"Quarry rubble", 0, false, true},
-        Kind{"Quarry mound", 0, false, true},
+        Kind{"Quarry mound", 0, false, true},   Kind{"Quarry bank", 0, false, true},
         Kind{"Armour stone", 0, false, true},   Kind{"Harbour stone", 0, false, true},
         Kind{"Harbour core", 0, false, true},   Kind{"Landing flags", 0, false, true},
         Kind{"Landing topping", 0, true, true},

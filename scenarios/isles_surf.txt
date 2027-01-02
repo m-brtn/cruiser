@@ -4,6 +4,7 @@ section isles
 windows off
 set helm_hud 0
 set cruise yard
+set manual_graphics 1
 set quality high
 set scale 1
 set aa taa

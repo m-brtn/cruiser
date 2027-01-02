@@ -980,6 +980,7 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   - foam on the sea made of small soft clouds. Its net has hard rims and real windows;
   - water that comes up through a deck or a quay;
   - foam in a net of lines on steep rock, and white water that stays on the stone. It is clear as soon as the wave drops away.
+  - armour stones like triangles, and a texture drawn out on one side of a stone.
 - What the maintainer accepted: a smooth white body without grain, clumps and single drops only at its rim, all of it falling straight down. A film for
   the maintainer is close, slow enough and holds one whole wave. Look at it frame by frame first.
 - Stone that is not bed stays dry and throws no foam. If a mole looks like that, check that the export and the code fit together (`bay_surf_tests table`).
