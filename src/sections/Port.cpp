@@ -74,7 +74,8 @@ constexpr std::array necks{Neck{"port-bollard-30", {0, .33f, -.01f}, .115f},    
                            Neck{"port-liner-hook", {-.34f, .42f, 1.17f}, .055f}, Neck{"port-liner-hook", {.305f, .41f, 1.17f}, .055f}};
 } // namespace
 
-Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface) {
+Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface, SurfaceId vehicle) {
+    m_vehicle = vehicle;
     m_site.folder = plan.folder;
     m_cordage.folder = "yard"; // the same ropes as at the yard
     m_site.frame = plan.frame;
@@ -196,9 +197,9 @@ Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface) {
     return {};
 }
 
-Result<void> Docks::load(Scene& scene, SurfaceId surface) {
+Result<void> Docks::load(Scene& scene, SurfaceId surface, SurfaceId vehicle) {
     for (const auto& plan : SitePlan::load())
-        if (auto r = m_places.emplace_back().load(scene, plan, surface); !r) return r;
+        if (auto r = m_places.emplace_back().load(scene, plan, surface, vehicle); !r) return r;
     return {};
 }
 
@@ -238,6 +239,15 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
         float closes = 0;    // a pane that one looks through: where it has grown opaque, over the detail of its part (m)
     };
     constexpr std::array kinds{
+        // Vehicles have a shader of their own (VehicleFinish.hlsli).
+        Kind{"Car lacquer", 20},    Kind{"Car paint", 33},         Kind{"Vehicle glass", 21, false, false, 95},
+        Kind{"Lamp cover", 22},     Kind{"Vehicle reflector", 23}, Kind{"Car reflector", 23},
+        Kind{"Vehicle chrome", 24}, Kind{"Car bright", 24},        Kind{"Vehicle prism", 25},
+        Kind{"Vehicle lens", 25},   Kind{"Vehicle rubber", 26},    Kind{"Vehicle tyre", 26},
+        Kind{"Vehicle plastic", 27}, Kind{"Vehicle print", 27},    Kind{"Car border", 27},
+        Kind{"Vehicle zinc", 28},   Kind{"Vehicle iron", 28},      Kind{"Vehicle alloy", 28},
+        Kind{"Vehicle lacquer", 28}, Kind{"Vehicle cloth", 29},    Kind{"Vehicle pane", 30},
+        Kind{"Vehicle enamel", 31}, Kind{"Vehicle ceramic", 32},
         Kind{"Broomed concrete", 1, true}, Kind{"Asphalt", 2, true},
         Kind{"Patched asphalt", 3, true},  Kind{"Coral gravel", 4, true},
         Kind{"Slab paving", 5, true},      Kind{"Lamp lens", 7},
@@ -257,17 +267,21 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
         Kind{"Landing topping", 0, true, true},
         // Closed panes stand in for these from the third level on, so they close on the way there. The glass of the
         // front stays open as far as its rooms are drawn.
-        Kind{"Clear pane", 13, false, false, 95}, Kind{"Vehicle glass", 13, false, false, 95},
+        Kind{"Clear pane", 13, false, false, 95},
         Kind{"Front glass", 13},                  Kind{"Front glass, tinted", 13},
-        Kind{"Cab glass", 13, false, false, 95},  Kind{"Clear lens", 13}, Kind{"Lamp cover", 13},
+        Kind{"Cab glass", 13, false, false, 95},  Kind{"Clear lens", 13},
         // These are closed from the start and keep their colour: dark for a room, pale for the reflector of a headlamp.
-        Kind{"Closed pane", 14},                  Kind{"Vehicle pane", 14},
+        Kind{"Closed pane", 14},
         Kind{"Front pane", 14},                   Kind{"Cab pane", 14},
+        // Sheet steel and what it is painted with (PortSteel.hlsli).
+        Kind{"Boxes sheet", 15},  Kind{"Boxes ribbed", 15}, Kind{"Print boxes", 15}, Kind{"Boxes far", 15},
+        Kind{"Enamel", 16},       Kind{"Galvanised", 17},   Kind{"Sheds painted wall", 18},
     };
     const auto kind = std::ranges::find(kinds, name, &Kind::name);
+    const auto glass = [](float k) { return k == 13 || k == 14 || k == 21 || k == 22 || k == 30; };
     // The lamps at night. Where the waves throw their light at a finish its last texture is taken, and the lamps go where
     // others have a map of roughness. Those of old timber are nearly flat, and their mean stands in for them.
-    const bool sea = kind != kinds.end() && kind->sea && !distant, shines = kind != kinds.end() && ((kind->kind >= 7 && kind->kind <= 9) || kind->kind >= 13);
+    const bool sea = kind != kinds.end() && kind->sea && !distant, shines = kind != kinds.end() && ((kind->kind >= 7 && kind->kind <= 9) || glass(kind->kind));
     if (const std::size_t slot = sea ? 1 : 3; m_night && !shines && (sea || !m.textures[slot]) && m.emissive == glm::vec3(0)) {
         if (sea && m.textures[slot]) m.roughness *= name == "End grain" ? .72f : .51f, m.metallic = 0.f;
         m.textures[slot] = m_field;
@@ -280,12 +294,18 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
     m.puddles = kind->ground ? 1.f : 0.f;
     m.waterLight = sea;
     if (name == "Cladding" && !distant) m.params[0].x = 0.f;
-    if (kind->kind >= 13) {
+    if (kind->kind >= 20) m.surface = m_vehicle;
+    // What a ray or a probe sees of the lacquer. The shader sets its own (VehicleFinish.hlsli).
+    if (kind->kind == 20 || kind->kind == 33) m.clearCoat = 1.f, m.clearCoatRoughness = .04f, m.clearCoatReflectance = .045f;
+    if (glass(kind->kind)) {
         // The sheet darkens what lies behind it and mirrors the sky. Only the dirt on it takes the light like paint.
-        if (kind->kind == 13) {
+        if (kind->kind != 14 && kind->kind != 30) {
             m.blend = BlendMode::AlphaBlend;
             m.paneOpacity = glm::clamp(m.baseColor.a, .08f, .9f);
         }
+        // A car is glazed clear: the law asks for 70 to 75 % of the light (UN Regulation 43).
+        if (kind->kind == 21) m.baseColor.a = m.paneOpacity = .28f;
+        if (kind->kind == 22) m.baseColor.a = m.paneOpacity = .08f;
         m.clearCoat = 1.f;
         m.clearCoatRoughness = .04f;
         m.clearCoatReflectance = .055f;

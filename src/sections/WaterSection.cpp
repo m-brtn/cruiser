@@ -3675,7 +3675,7 @@ public:
             if (!m_survey) return Error{"Missing or invalid Great Bay survey"};
             m_lee.survey(m_survey, m_desc.level, c.app.jobs());
             if (auto result = m_yard.load(s); !result) return result;
-            if (auto result = m_docks.load(s, c.port); !result) return result;
+            if (auto result = m_docks.load(s, c.port, c.vehicle); !result) return result;
             const auto add = [](auto& to, const auto& from) { to.insert(to.end(), from.begin(), from.end()); };
             add(m_wharves, m_yard.site().wharves);
             add(m_soundWalls, m_yard.soundWalls());

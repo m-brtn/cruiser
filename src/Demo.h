@@ -85,6 +85,7 @@ struct Context {
     quench::render::SurfaceId yard;      // fixed structures and fittings
     quench::render::SurfaceId yardRig;   // Saltwind flags and mooring lines
     quench::render::SurfaceId port;      // quays, paving, sheds and cranes of the port (shaders/port.hlsl)
+    quench::render::SurfaceId vehicle;   // cars, lorries and machines on them (shaders/vehicle.hlsl)
     quench::render::SurfaceId ships;     // lenses, windows and glares of the large ships (shaders/ships.hlsl)
     quench::render::SurfaceId plumage;   // the grey mantle of each gull
     // The keyboard and the gamepad are the scene's this frame, not the windows' (Tab or the D-pad hand them to the

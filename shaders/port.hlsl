@@ -23,6 +23,8 @@ void portGlare(inout QuenchVertexIn v, InstanceData instance) {
 #if defined(QUENCH_STAGE_FRAGMENT)
 #include "SurfaceRelief.hlsli"
 #include "PortFinish.hlsli"
+#include "PortGround.hlsli"
+#include "PortSteel.hlsli"
 #include "BayLamps.hlsli"
 #include "PortNight.hlsli"
 
@@ -79,6 +81,7 @@ QuenchSurface portFinish(QuenchSurfaceInput i) {
         s.normal = normalize(s.normal + along * lip * shown * .55);
         s.albedo *= 1. - .10 * shown * (1. - fold);
     }
+    [branch] if (kind >= 15. && kind < 20.) s = portSteel(s, i, kind);
     [branch] if (i.world.y < 1.75) s = portWaterline(s, i);
     return s;
 }
