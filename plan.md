@@ -241,8 +241,9 @@ drives on the speedboat when sizing per-engine state and effects.
   - [ ] Then add smaller boats and other scenes. Take only boats with a closed cabin, since the game has no people on deck.
   - [x] Place the first two [Saltwind traffic models](assets_src/vessels/CREDITS.md#traffic-ships)
     at [fixed anchorages off the yard](scenarios/isles_traffic.txt).
-  - [ ] Use [Saltwind models](AGENTS.md#model-sourcing) with less detail than the
-    playable boats. Keep traffic out of the boat selector and the player’s fleet.
+  - [x] Use [Saltwind models](AGENTS.md#model-sourcing) with less detail than the
+    playable boats. The [large ships](README.md#large-ships) stay out of the boat selector and the player’s fleet.
+    Up close the catamaran has some 28,000 triangles and a ferry 60,000. The six boats with running water have 200,000 to 850,000.
   - [ ] Keep bow waves, wakes and visible spray. Follow each hull’s speed, turns and
     contact with the waves. Extend the visible bursts on [hard landings](AGENTS.md#hard-landings)
     to traffic. Keep spray external. Skip the simulation of spray landing on the
@@ -333,23 +334,16 @@ drives on the speedboat when sizing per-engine state and effects.
     Check the [change of boat, both helms and the gates](scenarios/water_glass_fleet.txt),
     [reverse the beam wind](scenarios/water_glass_crosswind.txt) and
     [cross Great Bay in a storm](scenarios/isles_glass_storm.txt).
-  - [ ] **Follow the water on each boat.** Track water on each pane in its own local frame.
-    Feed rain and bow spray separately. Under [passing showers](README.md#passing-showers) each boat has rain of
-    her own (`rainAt`, `Coat::soaked`). Use the rain rate, wind relative
-    to the boat, pane angle and shelter to decide where drops land. Open the roof or a windscreen gate and
-    update the shelter as it moves. Keep the water already on the moving part with it. When rain stops,
-    let the remaining water drain and dry.
-  - [ ] **Let drops move and merge.** Small beads cling. Larger ones collect neighbours, leave a thinning
-    trail and feed rivulets. Account for gravity, heel, acceleration and airflow along the surface. Compare
-    the same pane moored, accelerating, turning both ways and slowing down. Water gathers at seals, runs
-    along gutters and falls from exposed edges. A rivulet should stop at the seal between panes.
-  - [ ] **See through wet glass.** Use the slope of each drop and streak to refract the actual view of
-    the shore, horizon and lights. Try Quench's existing `PostHdr` pass with a mask of the visible glass
-    before deciding on engine changes. Keep the dash, pillars, blades and view through an open gate sharp.
-    Look for flicker in motion and compare visibility in drizzle and a downpour at 1080p.
-  - [ ] **Carry runoff onto the hull and deck.** Follow the curves of the hull and catch the light along wet
-    tracks on paint and steel. Leave a film on vinyl and let teak and canvas darken. Check rounded edges,
-    seams, sheltered seats and dry instruments in low sun, rain and spray.
+  - [x] **Follow the water on each boat.** On six boats and the Cay 172 the water on [these panes](src/sections/BoatGlass.h) is followed
+    in the frame of each. Rain, spray and seas arrive separately, by the rain at the boat, the wind against her, the angle of the pane and
+    what shelters it. A gate takes its water along as it swings. What is left drains and dries.
+  - [x] **Let drops move and merge.** [Small beads cling, larger ones](src/sections/WetPane.h) take in their neighbours and draw streams.
+    Weight, heel, acceleration and the air along the glass pull at them. Water leaves over the lower edge and never crosses
+    from one pane to the next.
+  - [x] **See through wet glass.** [Drops and streams](shaders/wetglass.hlsl) bend the view behind them. They are drawn over the finished
+    picture, by its depth, so the dash, the pillars and the blades stay sharp.
+  - [x] **Carry runoff onto the hull and deck.** On the same six boats [water runs](README.md#water-on-the-boats) over paint and steel in winding
+    threads. Teak and canvas darken, vinyl keeps flat drops, dials and cabins stay dry.
   - [x] [Let seas run over the sides, the deck and the house of Gale 38](devlog/2026-12-30.md#seas-over-gale-38).
   - [x] **Make the blades work.** Squall 33, Angler, Sport Cruiser and Gale 38 have wipers that work, each from
     [one motion](README.md#water-on-the-windscreen) for the picture and the clearing. No other boat of the fleet is fitted with them.
@@ -361,7 +355,8 @@ drives on the speedboat when sizing per-engine state and effects.
     wet and dry glass, a change of view mid-stroke and the fall in volume with distance.
   - [ ] **Finish the wipers of Squall 33.** They run in the game and clear [the water on her glass](README.md#water-on-the-windscreen).
     - [ ] Let the roof visor shelter the upper edge of the glass.
-    - [ ] Give the glass of the roof hatch the simulated water. It has the painted sheet of the hull.
+    - [ ] Give the glass of the roof hatch the simulated water, and that of the sliding roof on Sport Cruiser. Both have the painted
+      sheet of the hull.
     - [ ] Check arms and blades from afar at all four levels.
   - [ ] **Measure the cost across the fleet.** Keep detailed moving water close to the camera and blend into
     simpler wet finishes at a distance. Repeat the dry and wet measurements at the helm, in chase view and among
@@ -369,9 +364,12 @@ drives on the speedboat when sizing per-engine state and effects.
     water and wiper state, including boats that share a model.
   - [ ] **Add repeatable scenarios.** Extend [water_drops](scenarios/water_drops.txt) and the
     [storm sequence](scenarios/water.txt#L75-L90) through clearing skies. Add wet runs of the
-    [opening gate](scenarios/water_gate.txt), [parked copies](scenarios/water_gate_fleet.txt) and
+    [parked copies](scenarios/water_gate_fleet.txt) and
     [sliding roof](scenarios/water_roof.txt). Compare water inside and outside the swept area before a
     stroke, immediately behind the blade and between strokes at different frame rates.
+    - [x] [Wet runs of the opening gate](scenarios/water_open_screens.txt) on Jet 190 and Bowrider.
+    - [ ] The same wet pane in a hard turn each way and with the throttle cut, drizzle beside a downpour, and wet paint, seams and
+      seats in low sun. No devlog records a look at these.
 
 - [ ] **Design the Saltwind office and its flag court.** Looking into the basin from the water,
   study the site on the right before choosing the footprint. Keep views over the berths and a
@@ -597,8 +595,10 @@ anchor under the shore, all three in the head of the west arm:
   timetable is enough.
 - [x] **Running lights.** Sidelights, masthead lights and stern light with their sectors, switched by the state of the ship. Under way the anchor lights are off.
   Follow [the rules for distant lights](AGENTS.md#distant-lights-on-buildings-and-ships).
-- [ ] **Collisions.** The contact boxes move with the hull and carry its speed.
-  The player's boat takes the whole blow and the ship keeps her course.
+- [ ] **Collisions.** The player's boat takes the whole blow and the ship keeps her course.
+  - [x] The contact boxes move with the hull and carry its speed. [A ship that casts off](scenarios/isles_ship_contacts.txt) pushes the boat
+    across her bow aside at 5 knots.
+  - [ ] Try it at 10 and 25 knots from ahead, abeam and astern, also whether the boat capsizes.
 - [ ] **Wakes.** While a second hull moves anywhere, Quench no longer keeps its wake map with the player's boat (`simulateWakes` in
   `src/render/Water.cpp`). The boat would lose part of her own wake because of a ferry across the bay. Change Quench so that the game names the hull to
   follow. At the least hand over the wake of a ship only when it is near enough to be seen. The map is 128 m wide, so check how much of a

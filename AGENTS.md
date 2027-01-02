@@ -21,6 +21,13 @@ explain how you propose to resolve it. Follow the user's latest instructions.
 
 ## Plans and devlogs
 
+Close what you have finished. Once the work is done and checked, set its item in
+[plan.md](plan.md) to `[x]` in the same change and say in a line or two what there is
+now, with a link to the code, scenario or devlog that shows it. Look for other items that
+the work settles as well. If only a part is done, close that part as a sub-item and
+leave the rest open. Close a parent once nothing under it is open. Leave an item open
+while it still needs a check on a device, by ear or by the maintainer, and name what is missing.
+
 Do not write in the plan or the devlog whether work is committed or pushed.
 We commit all the time, so such notes are out of date at once. Git has the
 answer.
