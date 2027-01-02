@@ -151,7 +151,7 @@ brings is geometry.
 The Cay 172 uses the same panes without a boat around them: `wetAircraft` in `WaterSection.cpp`, [`CayGlass.h`](../../../src/sections/CayGlass.h) and
 [`airframe.hlsl`](../../../shaders/airframe.hlsl). What differs: the frame is that of her cabin and turns with her, a moulded screen is laid out by relaxing its edges
 (`BentGlass::laid`), the wind is the slipstream and the flight, and the rain at her height ends at the base of the clouds. `Air::flies` lets the wind turn her
-streams round, `Air::draws` lengthens the tracks. A finish reads her state with `cayWet`. Set `rainAloft` ahead of `boatWater`, or the engine's map of
+streams round, `Air::draws` lengthens the tracks and `Air::thins` spreads the drops into a film the faster she flies. A finish reads her state with `cayWet`. Set `rainAloft` ahead of `boatWater`, or the engine's map of
 the rain on the ground dries her in the air.
 
 ### One table for each boat

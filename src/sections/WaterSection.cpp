@@ -7669,6 +7669,7 @@ public:
                        return !pane.there() || pane.water.bare();
                    });
         if (name == "glass_drops") return double(m_glass.pane[mainPane()].water.drops().size());
+        if (name == "glass_spread") return m_glass.pane[mainPane()].water.thins(); // how far the wind flattens the drops
         // mm on the pane before the driver, all of its water spread evenly.
         if (name == "glass_water") {
             const auto& water = m_glass.pane[mainPane()].water;
@@ -14231,7 +14232,7 @@ private:
     }
 
     // Rain on the glass of the Cay 172. Like the real one she has no wipers: the slipstream takes the drops off, and the
-    // faster she flies the finer are those that stay (CayGlass.h).
+    // faster she flies the fewer and finer are those that stay, and the flatter they lie (CayGlass.h).
     void wetAircraft(float dt) {
         const auto& f = m_plane;
         const float rain = aircraftRain(), mist = aircraftMist();
@@ -14286,7 +14287,7 @@ private:
         const auto runs = [=, this](std::size_t i) {
             const auto& pane = m_panes.panes[i];
             WetPane::Air on{.spray = fog + thrown, .dries = dries, .flies = true, .fastest = 1.6f + .02f * fast,
-                            .draws = 1.f + 7.f * glm::smoothstep(14.f, 50.f, fast)};
+                            .draws = 1.f + 7.f * glm::smoothstep(14.f, 50.f, fast), .thins = CayGlass::thins(fast)};
             on.rain = falls * CayGlass::exposed(m_glassAir[i], i, pane, flow, pull);
             if (pane.still) on.still = *pane.still, on.half = pane.half;
             on.field = &m_glassAir[i];
