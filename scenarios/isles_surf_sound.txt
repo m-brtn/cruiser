@@ -1,0 +1,104 @@
+# The surf as it is heard: a mole in a fresh sea, a beach, a cliff in a storm, a calm cove, far off the coast and the open
+# bay. Record it with --audio-capture FILE.wav. The takes are in the log (surf_log). The counts depend on the waves of the
+# moment, so they are wide.
+section isles
+windows off
+set helm_hud 0
+set cruise yard
+set quality medium
+set clouds off
+set sky trades
+set sea fresh
+set wind_from 100
+set swell_from 100
+set time_of_day 10
+until assets_loading == 0 120
+until surf_ready == 1 30
+
+# The main arm of the yard from a boat.
+set drone -2137.6,2.6,-2779.2,198.5,-1.8,56
+wait 2
+set surf_log 1
+mark surf_events
+mark surf_plays
+wait 12
+expect d_surf_events > 10
+expect d_surf_plays > 20
+expect surf_parts > 0
+expect surf_repeats == 0
+expect surf_late < .101
+expect surf_loudest > -50
+audio_measure 4
+expect audio_rms > .002
+expect audio_peak < .8
+mark surf_plays
+mark surf_events
+# A picture that stands still is silent, and nothing is made up for after it.
+set freeze 1
+wait .5
+audio_measure .2
+expect audio_rms < .0005
+wait 2
+expect d_surf_plays == 0
+set freeze 0
+wait 1
+expect d_surf_events < 12
+# Without the switch too. What is left is the water at the boat.
+set surf_sound 0
+wait .5
+audio_measure .2
+expect audio_rms < .002
+set surf_sound 1
+wait 1
+expect surf_parts > 0
+
+# A beach on a usual day. The engine knows no blows there.
+set departure Day
+set sea breeze
+set drone -3089,2,-6700,270,-2,56
+wait 3
+mark surf_events
+mark surf_washes
+wait 12
+expect surf_beaches > 5
+expect d_surf_events > 5
+expect d_surf_washes > 1
+expect surf_repeats == 0
+
+# The west cliff in a storm.
+set departure Storm
+set drone 1956.5,2.6,-1666.7,43.6,0.5,56
+wait 3
+mark surf_full
+wait 20
+expect d_surf_full > 0
+expect surf_murmur > -60
+audio_measure 4
+expect audio_rms > .001
+
+# Three hundred metres off it: a murmur, and no single wave.
+set drone 1749.7,2.6,-1883.9,43.6,0.5,56
+wait 3
+mark surf_grains
+wait 8
+expect d_surf_grains > 8
+
+# A cove in a calm only laps.
+set departure Day
+set sea calm
+set drone -2120,1.7,-3442,200,-2,56
+wait 4
+mark surf_events
+mark surf_laps
+wait 16
+expect d_surf_events == 0
+expect d_surf_laps > 2
+
+# Nothing in the open bay.
+set drone -100,5,-2500,20,-3,50
+wait 3
+mark surf_plays
+wait 3
+expect d_surf_plays == 0
+expect surf_parts == 0
+quit

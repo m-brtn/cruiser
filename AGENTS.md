@@ -988,7 +988,18 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - Look from 10, 30, 100 and 200 m, from a boat, from the top of a mole and from the air, with the sun behind you and against it. Judge at least ten seconds in
   motion, because a still hides streaks, flicker and bursts that all look alike. Take wind and swell from 100 degrees for the breakwaters of the yard.
 - Look at the calm too: inside the harbours and on a still night nothing flies. Turn it off with `set surf 0` and compare.
-- Its sound waits for the [approval](#sound-approval).
+- [README](README.md#sound-of-the-surf) explains its sound, which the maintainer approved in a film of the mole and of a cliff in a storm. Their rule for it: above all it may not sound monotonous. The recordings of
+  Saltwind's Surf and Open sea are allowed, another mix on each shore. Nothing is synthesized, and a new take or a new mix needs [approval](#sound-approval).
+  - Each sound starts from a wave of the sea that arrives there. Never add a loop, a timer, a generator of sets, a slow random level or a compressor:
+    they take away the lulls and sets that the sea already has.
+  - Variety comes from rest, from rare layers and from room between the waves. Giving every loud wave all layers made them alike, and so did a voice for every small wave under a loud one.
+    After a change of the takes, the weights or the layers compare the loud moments with `surf_sound`, which sets them against a mix of two takes, and count the takes of five minutes at one place (`set surf_log 1`): none twice in a row, also not between the murmur and a single wave, no `surf_repeats`.
+  - It belongs to the scene: distance, side, travel time, air, cabin and water over the ear. Keep it under a running engine, and the far shore a murmur without hiss.
+  - Name no place. A shore is known by its slope, its `barrier` rows and the waves (`Director::kindAt`, `Beaches`). What the picture shows as the wash of sand comes from
+    `waterWashTurns` in Quench, which `Beaches::turns` repeats. Change both together.
+  - Nothing may allocate, lock or log in `Breakers::generate`. Everything reaches it through its ring.
+  - Listen from a boat with the engines off at a mole, a cliff, a beach and a cove, then at idle, in a cabin, under way along the shore and 300 m off it. Record with `--audio-capture`, never aloud.
+  - Run `surf_sound` and `isles_surf_sound`. `marine_horn` too after a change of `CabinWalls.h`. Refresh the takes with `tools/assets/import_surf_sound.py` and compare with `--check`.
 - Run `bay_surf` and `isles_surf`, and after a change of what is bed also `isles_yard`, `isles_yard_bed` and `isles_port_ships`.
 
 ## Map editor

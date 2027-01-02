@@ -14,6 +14,7 @@
 // Metres and seconds, Y up. Levels are estimates: one law of loudness squeezes the 60 dB between a horn at the helm and
 // its echo into what a mix can hold. The order of the arrivals, their times and their sides are those of the scene.
 
+#include "CabinWalls.h"
 #include "saltwind/horns/Fleet.h"
 
 #include <quench/audio/AudioSystem.h>
@@ -368,7 +369,7 @@ private:
         }
         slopes(shore.data(), out, n);
         tail = std::uint64_t(furthest) + horns::rate;
-        house(out, n);
+        walls.pass(out, n, closed.load(std::memory_order_relaxed));
         cursor += n;
     }
 
@@ -387,36 +388,6 @@ private:
             }
     }
 
-    // Walls and glass keep the brilliance out. What comes in rings for a moment between them.
-    void house(float* out, std::uint32_t n) {
-        const float aim = closed.load(std::memory_order_relaxed);
-        inside += (aim - inside) * (1.f - std::exp(-float(n) / (.05f * horns::rate)));
-        if (inside < .002f && aim <= 0) {
-            if (std::exchange(ringing, false)) {
-                shut = {};
-                for (auto& room : rooms) room.fill(0.f);
-            }
-            return;
-        }
-        ringing = true;
-        const float dull = pole(16000.f * std::pow(.056f, inside)), through = glm::mix(1.f, .5f, inside);
-        for (std::uint32_t k = 0; k < n; ++k) {
-            for (int c = 0; c < 2; ++c) {
-                shut[c] += dull * (out[2 * k + c] - shut[c]);
-                shut[c + 2] += dull * (shut[c] - shut[c + 2]);
-                out[2 * k + c] = through * shut[c + 2];
-            }
-            const float in = .5f * (out[2 * k] + out[2 * k + 1]);
-            for (int r = 0; r < 4; ++r) {
-                auto& sample = rooms[r][(cursor + k) % lengths[r]];
-                const float back = sample;
-                damp[r] += .35f * (back - damp[r]);
-                sample = in + .56f * damp[r];
-                out[2 * k + (r & 1)] += .26f * inside * back;
-            }
-        }
-    }
-
     // Linear between two samples. The recording starts a full turn in, so no index is below zero.
     float read(double at) const {
         const auto whole = std::uint64_t(at);
@@ -433,12 +404,9 @@ private:
     unsigned applied = 0, cutsSeen = 0;
     std::uint32_t remaining = 0;
     std::uint64_t cursor = size, sounded = size, tail = 0;
-    static constexpr std::array<std::uint32_t, 4> lengths{331, 419, 487, 571};
-    std::array<std::array<float, 571>, 4> rooms{};
+    static_assert(CabinWalls::rate == float(horns::rate));
+    CabinWalls walls;
     static constexpr std::array<std::array<std::uint32_t, 3>, 2> deep{{{1117, 1693, 2411}, {1201, 1789, 2293}}};
     std::array<std::array<std::array<float, 2411>, 3>, 2> depth{};
-    std::array<float, 4> shut{}, damp{};
-    float inside = 0;
-    bool ringing = false;
 };
 } // namespace demo::hornfield

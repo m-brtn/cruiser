@@ -197,3 +197,20 @@ collections.
 aircraft float contact and the spray that breaks away and falls back. All are 48 kHz mono PCM16.
 Run `python3 -B tools/assets/import_hull_water.py ../saltmarsh/Library --check` from the game
 root to verify the approved files. Omit `--check` to refresh them.
+
+## Surf
+
+The 90 WAVs in `surf/` are single waves from Saltwind's
+[Surf](https://github.com/m-brtn/saltmarsh/tree/746bb3bf72008b78b1b48ea010e733d358828905/Library/sounds/surf)
+(75 takes: a sheltered cove, a sandy beach and a rocky shore, each in five strengths) and
+[Open sea](https://github.com/m-brtn/saltmarsh/tree/746bb3bf72008b78b1b48ea010e733d358828905/Library/sounds/open-sea)
+(15 takes: the three higher strengths). Saltwind generated them with OpenAI Sound, then trimmed, filtered, faded and
+level-matched each take.
+
+The importer only cuts the quiet ends. What is left is the same sample for sample, 48 kHz mono PCM16. `Cove-2` ends half a
+second in, where a hum begins, and `Cove-4-C` before a short tone. The names say the shore, the strength from 1 (calm) to 5
+(storm) and the take. No sound of the surf is synthesized. Cruiser: Saltbay layers the takes and changes their pitch, tone and
+level to suit the wave ([SurfSound](../../src/sections/SurfSound.h)).
+
+`python3 -B tools/assets/import_surf_sound.py ../saltmarsh/Library` writes the WAVs and `src/sections/SurfTakes.h`, with the
+moment at which the water of each take strikes and its loudness. Add `--check` to compare without writing.
