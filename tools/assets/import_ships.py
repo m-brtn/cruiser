@@ -539,6 +539,9 @@ def from_tables(pack, catalog):
             for word, members in cuts.items():
                 parts.append(dict(model=f"{key}-{word}" if word else key, members=members, lights={} if parts else light(sea, 0), **near))
             for item in separate:
+                if item.get("instances"):
+                    # Use the same local meshes and poses as the library downloads and Blender.
+                    item = item | dict(pieces={m: pack.index["instances"][m] for m in item["members"]})
                 if "pieces" not in item:
                     parts.append(dict(model="ship-" + item["member"], members=[item["member"]], reach=item["reach"], levels=item["levels"],
                                       bounds=item.get("bounds")))

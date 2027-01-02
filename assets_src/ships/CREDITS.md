@@ -91,3 +91,9 @@ and the original finishes. The fixed `radar-gearbox-x` and `radar-gearbox-s` sit
 `radar-array-x` and `radar-array-s`, which include `radar-carrier-x` and `radar-carrier-s`.
 See [Radar drives](../../devlog/2027-01-02-liner.md#radar-drives) for the service manual,
 photographs and estimated details.
+
+Saltwind built the [adjustable chair and two tables](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Boats/Liner/Balcony.blend).
+The ships use `balcony-chair`, `balcony-chair-19`, `balcony-chair-26`, `balcony-chair-33`,
+`balcony-table-slatted` and `balcony-table-pierced` with the original mats, woven seats
+and anodised frames. The [balcony notes](../../devlog/2027-01-02-liner.md#balcony-furniture)
+identify the reference views and estimated dimensions.

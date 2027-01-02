@@ -256,6 +256,41 @@ ShipPlan plan() {
                     check(std::ranges::count_if(frame->places, [&](const auto& q) { return p.pose() == q.pose(); }) == 1, "each piece has exactly one support");
             }
             check(tables == 46 && beds == 244 && slings == beds && towels == 26, ship.id + ": all the chairs, sun beds and linen are aboard");
+            // The cabin layouts give every balcony two angled seats and its own table.
+            std::set<std::tuple<int, int, int, int>> cabinPlaces;
+            std::set<std::string> balconyModels;
+            int open = 0, recessed = 0;
+            for (const auto& fixture : hull.parts) {
+                if (!fixture.model.starts_with("ship-liner-balcony-")) continue;
+                const bool table = fixture.model.starts_with("ship-liner-balcony-table-");
+                const auto cuts = table ? std::array<float, 3>{7, 17, 38} : std::array<float, 3>{6, 14, 39};
+                check(fixture.levels == cuts && fixture.reach == 139 && fixture.joint == -1 && fixture.tint == glm::vec3(1),
+                      "each balcony fitting takes its own unscaled catalogue levels");
+                check(balconyModels.insert(fixture.model).second && !fixture.places.empty(), "one shared model for each setting");
+                for (const auto& p : fixture.places) {
+                    const int deck = int(std::round((p.at.y - 18.67f) / 2.7f)), side = p.at.x < 0 ? -1 : 1;
+                    const int room = int(std::round((p.at.z + 89.9f) / 2.7f));
+                    const float offset = p.at.z - (2.7f * room - 89.9f);
+                    check(deck >= 0 && deck < 4 && std::abs(p.at.y - (18.67f + 2.7f * deck)) < .0001f &&
+                              room >= 0 && room < 72 && std::abs(p.at.x) < 16 && p.pitch == 0,
+                          "the feet stand on the drain tile");
+                    if (table) {
+                        check((deck == 1) == fixture.model.ends_with("-slatted") && std::abs(offset) < .0001f && p.yaw == 0,
+                              "a low slatted table stands on B and a pierced one in each recess");
+                        (deck == 1 ? open : recessed)++;
+                    } else {
+                        const auto front = glm::vec3(p.pose()[2]);
+                        check(front.x * side > .6f && front.z * offset < -.32f && std::abs(std::abs(offset) - .71f) < .02f,
+                              "both seats face the table and the sea");
+                        check(deck == 1 || !fixture.model.ends_with("-33"), "full recline requires the deeper deck");
+                    }
+                    check(cabinPlaces.emplace(deck, side, room, table ? 0 : (offset > 0 ? 1 : -1)).second, "a fitting has one place");
+                }
+            }
+            check(balconyModels.size() == 6 && cabinPlaces.size() == 1278 && open == 140 && recessed == 286,
+                  ship.id + " carries 852 chairs and 426 tables");
+            for (auto [deck, side, room, end] : cabinPlaces)
+                check(cabinPlaces.contains({deck, side, room, 0}), "each chair shares a balcony with a table");
             int bulbs = 0;
             for (const auto& lamp : hull.lamps) {
                 if (!lamp.glowOnly) continue;

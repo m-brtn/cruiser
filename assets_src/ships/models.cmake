@@ -237,6 +237,30 @@ set(ship_models
     ships/ship-liner-thrust-meters-lod1.glb
     ships/ship-liner-thrust-meters-lod2.glb
     ships/ship-liner-thrust-meters-lod3.glb
+    ships/ship-liner-balcony-chair-lod0.glb
+    ships/ship-liner-balcony-chair-lod1.glb
+    ships/ship-liner-balcony-chair-lod2.glb
+    ships/ship-liner-balcony-chair-lod3.glb
+    ships/ship-liner-balcony-chair-19-lod0.glb
+    ships/ship-liner-balcony-chair-19-lod1.glb
+    ships/ship-liner-balcony-chair-19-lod2.glb
+    ships/ship-liner-balcony-chair-19-lod3.glb
+    ships/ship-liner-balcony-chair-26-lod0.glb
+    ships/ship-liner-balcony-chair-26-lod1.glb
+    ships/ship-liner-balcony-chair-26-lod2.glb
+    ships/ship-liner-balcony-chair-26-lod3.glb
+    ships/ship-liner-balcony-chair-33-lod0.glb
+    ships/ship-liner-balcony-chair-33-lod1.glb
+    ships/ship-liner-balcony-chair-33-lod2.glb
+    ships/ship-liner-balcony-chair-33-lod3.glb
+    ships/ship-liner-balcony-table-slatted-lod0.glb
+    ships/ship-liner-balcony-table-slatted-lod1.glb
+    ships/ship-liner-balcony-table-slatted-lod2.glb
+    ships/ship-liner-balcony-table-slatted-lod3.glb
+    ships/ship-liner-balcony-table-pierced-lod0.glb
+    ships/ship-liner-balcony-table-pierced-lod1.glb
+    ships/ship-liner-balcony-table-pierced-lod2.glb
+    ships/ship-liner-balcony-table-pierced-lod3.glb
     ships/ship-liner-searchlight-463-lod0.glb
     ships/ship-liner-searchlight-463-lod1.glb
     ships/ship-liner-searchlight-463-lod2.glb
