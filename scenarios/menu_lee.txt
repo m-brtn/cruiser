@@ -1,5 +1,6 @@
 # Out into Great Bay in a storm chosen in the menu. The lee of this storm is there with the first frame, not that of the usual day.
 until menu_water == 1 60
+wait .5
 click @scene
 until map_ready == 1 60
 click @customize
