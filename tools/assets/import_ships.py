@@ -514,9 +514,16 @@ def from_tables(pack, catalog):
             both = [m for m in sea["members"] if m in port["members"] and m not in hangs]
             light = lambda e, k: pack.index["fittings"][e["fittings"][k]]["lights"] if len(e.get("fittings", [])) > k else {}
             key, near, parts = "ship-" + slug(name), dict(levels=levels["near"]) if levels else {}, []
+            room = data.get("room")
+            if room:
+                # The furniture is one shared mesh with its own four authored levels. Only the
+                # observer at the windows or in the room needs the turned arms and upholstery.
+                both.remove(room["member"])
             cuts = sections(pack, both) if length > 200 else {"": both}
             for word, members in cuts.items():
                 parts.append(dict(model=f"{key}-{word}" if word else key, members=members, lights={} if parts else light(sea, 0), **near))
+            if room:
+                parts.append(dict(model="ship-" + room["member"], members=[room["member"]], reach=room["reach"], levels=room["levels"]))
             for end, e, other in (("sea", sea, port), ("port", port, sea)):
                 groups = {}
                 for m in e["members"]:
@@ -544,6 +551,8 @@ def from_tables(pack, catalog):
                             top=fact("air draught"), mass=fact("displacement as modelled", "displacement"), gm=fact("metacentric height"),
                             periods={k: fact(f"period of {k}") for k in ("roll", "pitch") if fact(f"period of {k}")},
                             rope={"feeder": .064, "tug": .044, "liner": .072}.get(table, .05), parts=parts, joints=joints, boxes=boxes, fairleads=leads)
+            if room:
+                out[key]["room"] = ("traffic-" + room["sister"], False, *room["bounds"])
             if sea.get("far"):  # as good as level 2 of all her parts together, so it takes over where they would come to that
                 out[key]["far"] = dict(model=sea["far"], after=levels["near"][1], levels=levels["far"])
     return out

@@ -245,7 +245,7 @@ void Ships::dress(std::string_view path, MaterialDesc& m, SurfaceId cloth) const
     // the far side.
     const auto& room = *m_plan.hulls[found->second].room;
     const bool enamel = name.ends_with("/ Enamel") && !room.twin; // the ceiling of a catamaran
-    if (enamel || name.ends_with("Dry cabin") || name.ends_with("Painted plate") || name.ends_with("Nonslip deck") || name.ends_with("Working decks")) {
+    if (enamel || name.starts_with("Liner / Saloon ") || name.ends_with("Dry cabin") || name.ends_with("Painted plate") || name.ends_with("Nonslip deck") || name.ends_with("Working decks")) {
         m.surface = m_surface;
         m.waterLight = false;
         m.textures[3] = m_families[found->second].field->texture();

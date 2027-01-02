@@ -41,7 +41,7 @@ def rooms():
             low, high = [float(v) for v in row[2:5]], [float(v) for v in row[5:8]]
             banks = [(-high[0], -low[0]), (low[0], high[0])] if row[1] == "1" else [(low[0], high[0])]
             hull["room"] = row[0], (banks, (low[1], high[1]), (low[2], high[2]))
-        elif kind == "lamp" and row[0] == "saloon":
+        elif kind == "lamp" and row[0] == "saloon" and row[10] == "beam":
             at, radius, beam = row[3:6], row[9], row[11:]
             hull["lamps"].append([float(v) for v in [*at, *beam[:3], radius, *beam[3:]]])
         elif kind == "part":
@@ -247,7 +247,11 @@ def filter_field(room, field):
 
 def bake(name, room, lamps, parts, samples, check):
     mesh = ship(parts)
-    lamps = list(downlights(lamps))
+    # Restrict the field to fittings inside the room. A liner also has outside passageways
+    # on this circuit. The festoon has no local beam.
+    banks, (floor, ceiling), (fore, aft) = room
+    lamps = list(downlights([l for l in lamps if floor <= l[1] <= ceiling and fore <= l[2] <= aft and
+                            any(x0 <= l[0] <= x1 for x0, x1 in banks)]))
     if not lamps:
         raise ValueError(f"No saloon lamps on {name}")
     points = probes(*room)
@@ -272,8 +276,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--samples", type=int, default=512)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--ship", choices=rooms().keys(), help="Bake only this sister and her shared field.")
     args = parser.parse_args()
     if args.samples < 1:
         parser.error("--samples must be positive")
     for name, (room, lamps, parts) in rooms().items():
-        bake(name, room, lamps, parts, args.samples, args.check)
+        if args.ship is None or name == args.ship:
+            bake(name, room, lamps, parts, args.samples, args.check)
