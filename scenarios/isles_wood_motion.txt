@@ -1,0 +1,88 @@
+# A sunlit clearing on a steep slope. Approach exactly the same view from each side.
+# Compare the dark edges against the held view, especially where a crown crosses bare grass.
+section isles
+windows off
+set cruise cay172
+set helm_hud 0
+set time_of_day 11
+until assets_loading == 0 90
+until plane_ready == 1 30
+set plane_at 2751,-6450,338,0,52
+camera 0 35 17
+wait .5
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .5
+expect plane_grounded == 0
+expect bay_plants > 0
+capture flight.png
+capture flight_next.png
+
+# Default graphics. The leaves seen through the propeller above the nose
+# should follow the hillside all the way across the spinning disc.
+camera 0 43 9
+wait .3
+expect plane_rpm > 1500
+expect plane_grounded == 0
+capture propeller.png
+capture propeller_next.png
+
+# No wind, moving shadows or change of sun while the camera crosses the slope.
+set manual_graphics on
+set upscaling bilinear
+set scale 1
+set aa taa
+set sun_shadows maps
+set eye_adaptation 0
+set wind 0
+set freeze 1
+set clouds off
+set drone 2798,323,-6478,0,-34,44
+wait .4
+until bay_ready == 1 60
+set drone 2799.6,323,-6478,0,-34,44
+wait .001
+set drone 2801.2,323,-6478,0,-34,44
+wait .001
+set drone 2802.8,323,-6478,0,-34,44
+wait .001
+set drone 2804.4,323,-6478,0,-34,44
+wait .001
+set drone 2806,323,-6478,0,-34,44
+wait .001
+set drone 2807.6,323,-6478,0,-34,44
+wait .001
+set drone 2809.2,323,-6478,0,-34,44
+wait .001
+set drone 2810.8,323,-6478,0,-34,44
+wait .001
+set drone 2812.4,323,-6478,0,-34,44
+wait .001
+set drone 2814,323,-6478,0,-34,44
+capture east.png
+wait .4
+capture still.png
+
+set drone 2830,323,-6478,0,-34,44
+wait .4
+set drone 2828.4,323,-6478,0,-34,44
+wait .001
+set drone 2826.8,323,-6478,0,-34,44
+wait .001
+set drone 2825.2,323,-6478,0,-34,44
+wait .001
+set drone 2823.6,323,-6478,0,-34,44
+wait .001
+set drone 2822,323,-6478,0,-34,44
+wait .001
+set drone 2820.4,323,-6478,0,-34,44
+wait .001
+set drone 2818.8,323,-6478,0,-34,44
+wait .001
+set drone 2817.2,323,-6478,0,-34,44
+wait .001
+set drone 2815.6,323,-6478,0,-34,44
+wait .001
+set drone 2814,323,-6478,0,-34,44
+capture west.png
+quit
