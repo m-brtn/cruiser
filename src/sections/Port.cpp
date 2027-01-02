@@ -103,10 +103,13 @@ Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface, S
         part.pitch = glm::radians(p.pitch);
         part.zone = int(zone);
         part.tint = glm::vec4(p.tint, 1);
-        if (p.borrowed()) part.folder = "yard"; // with the finishes of the yard
-        else part.note.x = p.detail; // for the panes that close with the distance (port.hlsl)
+        if (p.borrowed()) {
+            part.folder = "yard"; // with the finishes of the yard, whose shader takes custom.w for a flag, a rope or a room
+        } else {
+            part.note.x = p.detail; // for the panes that close with the distance (port.hlsl)
+            part.note.z = glm::fract(float(m_site.parts.size()) * .618034f) * .98f + .01f; // what sets one box or post apart from the next (PortSteel.hlsli)
+        }
         if (m_night) part.note.y = m_night->around(p.at, .5f * p.size, p.angle); // for rays
-        part.note.z = glm::fract(float(m_site.parts.size()) * .618034f) * .98f + .01f; // what sets one box or post apart from the next (PortSteel.hlsli)
         part.optics = p.model.ends_with("-glow");
         part.flag = p.model.ends_with("-flag");
         part.bed = footings.standsInSea(plan, p);

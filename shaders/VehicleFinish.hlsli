@@ -42,6 +42,18 @@ float vehicleSpecks(VehiclePlace p, float wide, float share) {
     return seen * step(1. - share, h) * (1. - smoothstep(.06, .09 + .16 * frac(h * 97.), length(off)));
 }
 
+// Chips that stones knock out of the lacquer: 1 to 4 mm wide, each with a hard, uneven edge. x the chip, y the primer that shows in it.
+float2 vehicleStones(VehiclePlace p, float share) {
+    const float wide = .034, seen = 1. - smoothstep(.0012, .0045, p.pixel);
+    if (seen <= 0.) return 0.;
+    const float3 q = p.at / wide, node = floor(q);
+    const float h = vehicleHash(node + 17. * p.own);
+    if (h < 1. - share) return 0.;
+    const float3 off = (frac(q) - .5 - .6 * (float3(frac(h * 17.), frac(h * 41.), frac(h * 73.)) - .5)) * wide;
+    const float r = .0005 + .0015 * pow(frac(h * 97.), 2.) , wave = .00045 * (valueNoise(p.at.zy * 1400. + p.at.x * 900.) - .5);
+    return seen * float2(1. - smoothstep(r - .5 * p.pixel, r + .5 * p.pixel + .0001, length(off) + wave), frac(h * 29.));
+}
+
 // How sharply the sheet is bent here (1/m): a pressed edge has a radius of a few millimetres. Only where its bevel is wider than a pixel.
 float vehicleBend(VehiclePlace p) {
     const float3 dx = ddx(p.normal), dy = ddy(p.normal);
@@ -69,8 +81,10 @@ QuenchSurface vehicleGlass(QuenchSurface s, QuenchSurfaceInput i, VehiclePlace p
     const float grazing = pow(1. - saturate(abs(dot(i.view, i.normal))), 4.);
     const float veil = .35 + .65 * valueNoise(p.at.zy * 3.1 + p.at.x * 2.3 + 7. * p.own);
     const float runs = (1. - smoothstep(.35, .7, abs(p.normal.y))) * smoothstep(.45, .85, valueNoise(float2((p.at.z + p.at.x) * 34., p.at.y * 1.6)));
-    const float specks = vehicleSpecks(p, .016, .22) + .7 * vehicleSpecks(p, .0065, .3);
-    const float dirt = saturate((.35 + .9 * p.own) * ((cover ? .05 : .075) * veil + .07 * runs) + .42 * specks * (.3 + p.own));
+    // Dust lies as a film with the round marks of dried drops in it: no single bright specks, they look like snow.
+    const float drops = smoothstep(.52, .78, valueNoise(p.at.zy * 210. + p.at.x * 170.)) * (1. - smoothstep(.0015, .006, p.pixel));
+    const float foot = smoothstep(.30, .75, valueNoise(p.at.zy * float2(7., 11.) + 3. * p.own));
+    const float dirt = saturate((.35 + .9 * p.own) * ((cover ? .05 : .085) * veil * (.8 + .4 * foot) + .07 * runs + (cover ? .01 : .045) * drops * veil));
     s.metallic = 0.;
     s.coat = 1.;
     s.coatRoughness = .03 + .22 * dirt;
@@ -134,8 +148,9 @@ QuenchSurface vehicleFinish(QuenchSurfaceInput i, float kind) {
             s.roughness = lerp(s.roughness, .62, chips.x);
         } else {
             // Stones of the road on the nose.
-            const float stones = vehicleSpecks(p, .05, .10 * smoothstep(.45, .8, p.normal.z + .5 * p.normal.y) * step(.5, p.at.z) * (.3 + p.own));
-            s.albedo = lerp(s.albedo, .09, .8 * stones);
+            const float2 stones = vehicleStones(p, .16 * smoothstep(.45, .8, p.normal.z + .5 * p.normal.y) * smoothstep(.5, 1.3, p.at.z) * (.25 + p.own));
+            s.albedo = lerp(s.albedo, lerp(float3(.30, .29, .27), float3(.07, .05, .04), step(.45, stones.y)), stones.x);
+            s.coat *= 1. - stones.x;
             // The orange peel of sprayed lacquer: an image in it is never quite straight.
             const float still = 1. - smoothstep(.0012, .004, p.pixel);
             [branch] if (still > 0.) {
