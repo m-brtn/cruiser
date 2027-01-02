@@ -10,6 +10,8 @@ a hull and is baked from the sister in its name.
 Each PNG is a linear data texture for ships.hlsl. The first 128 scanlines store
 irradiance / pi for normals +X, +Y, +Z in RGB. The next 128 hold -X, -Y, -Z.
 Each block of 32 columns along X is one horizontal slice, lowest first.
+For a room marked daylight another pair of blocks stores the fraction of diffuse
+light admitted by the windows, including two reflections in the room.
 """
 
 import argparse
@@ -40,7 +42,7 @@ def rooms():
         elif kind == "room":
             low, high = [float(v) for v in row[2:5]], [float(v) for v in row[5:8]]
             banks = [(-high[0], -low[0]), (low[0], high[0])] if row[1] == "1" else [(low[0], high[0])]
-            hull["room"] = row[0], (banks, (low[1], high[1]), (low[2], high[2]))
+            hull["room"] = row[0], (banks, (low[1], high[1]), (low[2], high[2])), "daylight" in row[8:]
         elif kind == "lamp" and row[0] == "saloon" and row[10] == "beam":
             at, radius, beam = row[3:6], row[9], row[11:]
             hull["lamps"].append([float(v) for v in [*at, *beam[:3], radius, *beam[3:]]])
@@ -52,8 +54,8 @@ def rooms():
             ship = {"parts": []}
             room = hulls[row[1]]["room"]
             if room and room[0].endswith("/traffic-" + row[0]):
-                found[row[0]] = room[1], hulls[row[1]]["lamps"], hulls[row[1]]["parts"], ship["parts"]
-    return {key: (room, lamps, hull + own) for key, (room, lamps, hull, own) in found.items()}
+                found[row[0]] = room[1], hulls[row[1]]["lamps"], hulls[row[1]]["parts"], ship["parts"], room[2]
+    return {key: (room, lamps, hull + own, sky) for key, (room, lamps, hull, own, sky) in found.items()}
 
 
 def probes(banks, height, length):
@@ -208,7 +210,7 @@ def indirect(room, field, p, n):
     return light
 
 
-def gather(room, mesh, points, samples, lighting):
+def gather(room, mesh, points, samples, lighting=None):
     # Equal-area Fibonacci directions. Project the same rays onto all six
     # hemispheres, multiplying by 4 pi / samples for solid angle and dividing by pi.
     i = np.arange(samples)
@@ -223,8 +225,14 @@ def gather(room, mesh, points, samples, lighting):
         batch = points[begin:begin + chunk]
         origins = np.repeat(batch, samples, axis=0)
         valid, p, n, rho = surfaces(room, *mesh, origins, np.tile(sphere, (len(batch), 1)))
-        radiance = np.zeros(len(origins), dtype="f")
-        radiance[valid] = lighting(p, n) * rho
+        if lighting is None:
+            # Through the smoke glazing to the sky above and the bay below. Glass
+            # transmission and the relative luminance of the water are estimates.
+            radiance = np.tile(np.where(y > 0, .79, .235).astype("f"), len(batch))
+            radiance[valid] = 0.
+        else:
+            radiance = np.zeros(len(origins), dtype="f")
+            radiance[valid] = lighting(p, n) * rho
         field[begin:begin + len(batch)] = radiance.reshape(-1, samples) @ weights
     return field
 
@@ -245,7 +253,7 @@ def filter_field(room, field):
     return field
 
 
-def bake(name, room, lamps, parts, samples, check):
+def bake(name, room, lamps, parts, sky, samples, check):
     mesh = ship(parts)
     # Restrict the field to fittings inside the room. A liner also has outside passageways
     # on this circuit. The festoon has no local beam.
@@ -258,7 +266,16 @@ def bake(name, room, lamps, parts, samples, check):
     first = gather(room, mesh, points, samples, lambda p, n: direct(mesh[0], lamps, p, n))
     second = gather(room, mesh, points, 128, lambda p, n: indirect(room, first, p, n))
     field = filter_field(room, first + second)
-    atlas = np.concatenate((field[:, :3], field[:, 3:])).reshape(256, 512, 3)
+    blocks = [field[:, :3], field[:, 3:]]
+    if sky:
+        visible = gather(room, mesh, points, samples)
+        reflected = gather(room, mesh, points, 128, lambda p, n: indirect(room, visible, p, n))
+        again = gather(room, mesh, points, 128, lambda p, n: indirect(room, reflected, p, n))
+        daylight = filter_field(room, visible + reflected + again)
+        blocks.extend((daylight[:, :3], daylight[:, 3:]))
+        print(f"{name}: daylight {visible.mean():.4f} + {reflected.mean():.4f} + {again.mean():.4f}, "
+              f"peak {daylight.max():.4f}", flush=True)
+    atlas = np.concatenate(blocks).reshape(-1, 512, 3)
     output = ASSETS / "materials/marine" / f"traffic-{name}.png"
     encoded = np.rint(255 * np.sqrt(np.clip(atlas / 2, 0, 1))).astype("u1")
     if check:
@@ -280,6 +297,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.samples < 1:
         parser.error("--samples must be positive")
-    for name, (room, lamps, parts) in rooms().items():
+    for name, (room, lamps, parts, sky) in rooms().items():
         if args.ship is None or name == args.ship:
-            bake(name, room, lamps, parts, args.samples, args.check)
+            bake(name, room, lamps, parts, sky, args.samples, args.check)

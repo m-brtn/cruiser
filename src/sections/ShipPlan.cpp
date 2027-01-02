@@ -187,6 +187,11 @@ quench::Result<ShipPlan> ShipPlan::parse(std::string_view text) {
         } else if (kind == "room") {
             auto& r = h.room.emplace();
             if (!(line >> r.field >> r.twin >> r.low >> r.high) || glm::any(glm::greaterThanEqual(r.low, r.high))) return wrong("not a room");
+            if (line >> std::ws && !line.eof()) {
+                std::string source;
+                if (!(line >> source) || source != "daylight") return wrong("unknown room field");
+                r.daylight = true;
+            }
         } else if (kind == "lamp") {
             if (!lamp(line, h.joints, h.lamps.emplace_back())) return wrong("not a lamp");
         } else

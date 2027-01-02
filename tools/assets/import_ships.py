@@ -553,6 +553,7 @@ def from_tables(pack, catalog):
                             rope={"feeder": .064, "tug": .044, "liner": .072}.get(table, .05), parts=parts, joints=joints, boxes=boxes, fairleads=leads)
             if room:
                 out[key]["room"] = ("traffic-" + room["sister"], False, *room["bounds"])
+                out[key]["daylight"] = room.get("daylight", False)
             if sea.get("far"):  # as good as level 2 of all her parts together, so it takes over where they would come to that
                 out[key]["far"] = dict(model=sea["far"], after=levels["near"][1], levels=levels["far"])
     return out
@@ -801,7 +802,8 @@ class Fleet:
                 out.append(f"horn {numbers(horn['mouth'])} {numbers(horn['axis'])} {digits(horn.get('radius', .1))} {digits(horn.get('hz', 0))} {horn.get('profile', '-')}")
             if "room" in h:
                 field, twin, low, high = h["room"]
-                out.append(f"room materials/marine/{field} {int(twin)} {numbers(low + high)}")
+                sky = " daylight" if h.get("daylight") else ""
+                out.append(f"room materials/marine/{field} {int(twin)} {numbers(low + high)}{sky}")
             lamps = [self.lamp(l, place, p.get("joint", "-"), id_, p.get("when")) for p in parts if p["model"] in self.models
                      for place in self.places(p) for l in self.models[p["model"]].lamps()]
             lamps += [self.lamp(l, [0, 0, 0, 0, 0], l.get("joint", "-"), id_, l.get("when")) for l in h.get("lamps", [])]

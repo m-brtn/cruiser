@@ -98,6 +98,7 @@ struct ShipPlan {
     struct Room {
         std::string field;
         bool twin;           // one on each side, this is the one to starboard
+        bool daylight = false; // a second field for the light coming in through the windows
         glm::vec3 low, high;
     };
     struct Hull {

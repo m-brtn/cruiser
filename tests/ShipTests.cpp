@@ -56,6 +56,8 @@ ShipPlan plan() {
             check(!demo::shiplamps::marks(lamp.circuit) || lamp.arc > 0, ship.id + ": a running light has a sector", lamp.arc);
         if (hull.kind == "liner") {
             using namespace demo::shiplamps;
+            check(hull.room && hull.room->daylight && !hull.room->twin && hull.room->low.x < 0 && hull.room->high.x > 0,
+                  ship.id + ": one open lounge shares the sky through all her windows");
             int bulbs = 0;
             for (const auto& lamp : hull.lamps) {
                 if (!lamp.glowOnly) continue;

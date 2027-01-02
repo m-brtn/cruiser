@@ -69,7 +69,8 @@ static float4 roomMirror = 0.;
 // tools/assets/traffic_irradiance.py stores the light that comes back from both sides of each room, in the frame of the ship.
 // params[1]: the low corner of the room and 1 where she has the same room on her other side, params[2]: its high corner
 float4 saloonLight(QuenchSurfaceInput i, inout QuenchSurface cabin) {
-    if (!shipBurns(i.custom.w, SHIP_SALOON) || !quenchHasTexture(3)) return 0.;
+    const bool lit = shipBurns(i.custom.w, SHIP_SALOON), sky = quenchMaterial.params[0].z > .5;
+    if ((!lit && !sky) || !quenchHasTexture(3)) return 0.;
     const bool twin = quenchMaterial.params[1].w > .5, other = twin && i.local.x < 0.;
     float3 low = quenchMaterial.params[1].xyz, high = quenchMaterial.params[2].xyz;
     if (other) {
@@ -84,17 +85,29 @@ float4 saloonLight(QuenchSurfaceInput i, inout QuenchSurface cabin) {
     const float3 size = float3(twin ? 16. : 32., 16., 128.);
     const float3 q = clamp((p - low) / (high - low) * size - .5, 0., size - 1.);
     const float slice = min(floor(q.y), 14.);
-    const float2 a = float2(q.x + .5 + 32. * slice + (twin && !other ? 16. : 0.), q.z + .5) / float2(512., 256.);
-    const float2 b = a + float2(32. / 512., 0.), neg = float2(0., .5);
+    const float block = sky ? .25 : .5;
+    const float2 a = float2((q.x + .5 + 32. * slice + (twin && !other ? 16. : 0.)) / 512.,
+                            (q.z + .5) * (block / 128.) + (lit ? 0. : .5));
+    const float2 b = a + float2(32. / 512., 0.), neg = float2(0., block);
     float3 pos = lerp(quenchTexture3.SampleLevel(quenchSampler3, a, 0.).rgb, quenchTexture3.SampleLevel(quenchSampler3, b, 0.).rgb, q.y - slice);
     float3 back = lerp(quenchTexture3.SampleLevel(quenchSampler3, a + neg, 0.).rgb, quenchTexture3.SampleLevel(quenchSampler3, b + neg, 0.).rgb, q.y - slice);
-    pos = 2. * pos * pos;
-    back = 2. * back * back;
+    // The daylight texture is stored in square roots. Keep that compression
+    // inside the broad, shaded lounge to approximate adaptation to the view
+    // from a seat. A closed direction stays black and full sky stays at one.
+    pos = lit ? 2. * pos * pos : 1.414214 * pos;
+    back = lit ? 2. * back * back : 1.414214 * back;
     // The field stores energy, leaving the colour of the lamps and the receiving material to the same lighting pass as the direct light.
     // Estimated exposure of the indirect field against the moonlit bay. As the ceiling spots fade out, use the same occluded field to
     // approximate their contribution inside the room. Keep the panes clear.
     const float distant = smoothstep(117., 180., distance(quenchFrame.cameraPos.xyz, i.world));
-    const float3 lamp = lerp(5.2, 12., distant) * float3(1., .55, .22);
+    // The daylight block has the same six lobes. Sun shadows are live. Only
+    // diffuse skylight and the return from the lit water belong in this term.
+    const float3 down = quenchFrame.sunColor.rgb * (saturate(quenchFrame.sunDir.y) * quenchFrame.sunDir.w *
+                                               (1. - quenchFrame.overcast.w) / QUENCH_PI);
+    const float3 night = sky ? lerp(16.8, 24., distant) * float3(1., .64, .35) :
+                               lerp(5.2, 12., distant) * float3(1., .55, .22);
+    const float3 lamp = lit ? night : quenchFrame.skyAmbient.rgb * float3(2.94, 2.32, 1.76) +
+                                      down * float3(.95, .82, .72);
     roomAmbient = lamp * cubeLobe(mul(i.axes, cabin.normal), pos, back);
     // At close range Full replaces the ambient term with screen probes. Add only the missing diffuse radiance from the field, weighted by
     // the receiving finish. The probe result already includes part of this light.

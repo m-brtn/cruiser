@@ -249,7 +249,7 @@ void Ships::dress(std::string_view path, MaterialDesc& m, SurfaceId cloth) const
         m.surface = m_surface;
         m.waterLight = false;
         m.textures[3] = m_families[found->second].field->texture();
-        m.params[0] = {SaloonKind, enamel, 0, 0};
+        m.params[0] = {SaloonKind, enamel, room.daylight, 0};
         m.params[1] = glm::vec4(room.low, room.twin);
         m.params[2] = glm::vec4(room.high, 0);
     }
