@@ -1134,7 +1134,7 @@ describes and [PortNight.hlsli](shaders/PortNight.hlsli) reads. `import_port.py`
   short of white.
 - A place without such a file is lit by its `lamp` rows. With it the game leaves those rows out, and the bake stops if one of them has no `flood` row.
 
-Six more rows of the plan:
+Seven more rows of the plan:
 
 - `barrier <x0> <z0> <x1> <z1> <width> <lets> <reflects>` is a wall, a mole or a pier that the waves meet, as a line along its middle.
   [Sheltered water](#sheltered-water) says how to choose the numbers.
@@ -1143,6 +1143,8 @@ Six more rows of the plan:
   in). The lens, its glare and a `lamp` row within half a metre follow the rhythm. A part holds up to two flashing lenses. A lens without a row
   burns steadily, as the red aviation lights of the cranes do. Each mark of the bay needs a rhythm of its own, and none may flash once in 4 s like
   the buoys.
+- `screen <from> <to>` hides the light in the row before it over these degrees, seen from the light and counted from the X of the plan towards its Z. The green light of the yard's
+  harbour is dark over the main arm, or a stranger would steer between the two lights and onto the stones.
 - `plant <id> <x> <z> <angle> <scale> [<foot>]` sets a plant of [the map's own list](src/sections/BayWoods.h), after the clearings. It has the
   levels, the wind, the shadow and the contact body of the other plants. `foot` is the height over the water of the earth in a planter. Without it
   the plant stands on the ground. An id that the map does not know is logged and left out.

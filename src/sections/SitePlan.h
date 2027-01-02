@@ -138,6 +138,10 @@ struct SitePlan {
         int tone;
         float strength; // of its glare, as the cards of port-glow have theirs
         Rhythm rhythm;
+        // Bearings from the light, in the plan, over which a screen hides it: clockwise from the first to the second.
+        glm::vec2 screen{0};
+        // How much of it an eye sees that lies `to` away in the plan. The edge of a screen is a few degrees soft.
+        float seen(glm::vec2 to) const;
     };
     // A plant of the map's own list (BayWoods.h) that somebody has set here: in a planter, in a well, along a fence.
     struct Plant {

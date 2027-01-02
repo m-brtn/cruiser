@@ -622,7 +622,9 @@ ferry slips, a pier for small boats and the first streets behind them. There is 
 - [x] **Plants of the plan**, in planters and along the fences.
 - [x] **More than one place from a plan.** The code takes the breakwaters of the yard as a second one.
 - [x] **Install the harbour of the yard**, with its flashing heads, the guest landing and the new entrance in `isles_yard_mooring`.
-- [ ] **Voyage to the yard.** `isles_yard_voyage` still takes the old approach, which the main arm now crosses. Lead it through the mouth of the harbour.
+- [x] **No open line from the sea to the piers of the yard.** The main arm runs on past the short one and round its head. At most a tenth of the waves reaches a berth, from
+  whatever side they come. The edge of the flat beside the new head is dredged for the turn.
+- [ ] **Voyage to the yard.** `isles_yard_voyage` still takes the old approach, which the main arm crosses. Lead it round the red light and north through the mouth, as `isles_lee` goes.
 - [ ] **Ways that do not go through:** from the boat shed to the foot of the slip, behind the water tank to its ladder, and down to the boats at the west end of
   the public road.
 - [x] **Ships at the berths.** [Every large ship](README.md#large-ships) is a vessel that lies at a berth of the plan, with lines, lamps and what stands on the quay for her.

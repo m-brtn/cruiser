@@ -123,7 +123,7 @@ Result<void> Site::mark(Scene& scene, const SitePlan::Flash& flash, glm::vec3 co
     if (!mesh) return Error{mesh.error()};
     const auto material = scene.addMaterial({.surface = surface, .roughness = 1, .blend = BlendMode::AlphaBlend, .shadows = ShadowMode::None,
                                              .params = {glm::vec4(9, 1, 0, 0), glm::vec4(frame.c, frame.s, frame.origin)}, .name = "flashing mark"});
-    marks.push_back({at, flash.rhythm, scene.addInstance({.mesh = *mesh, .material = material, .visible = false, .castsShadows = false, .rayTraced = false})});
+    marks.push_back({at, flash, scene.addInstance({.mesh = *mesh, .material = material, .visible = false, .castsShadows = false, .rayTraced = false})});
     for (auto& lamp : lamps)
         if (glm::distance(lamp.desc.position, at) < .5f) lamp.mark = number;
     for (auto& part : parts) {
@@ -146,7 +146,8 @@ Result<void> Site::mark(Scene& scene, const SitePlan::Flash& flash, glm::vec3 co
 
 void Site::flash(SceneAssets& assets, const View& view) {
     for (auto& mark : marks) {
-        const float glow = view.night ? mark.rhythm.at(view.seconds) : 0.f;
+        const auto to = frame.local({view.eye.x - mark.at.x + frame.origin.x, view.eye.z - mark.at.z + frame.origin.y});
+        const float glow = view.night ? mark.light.rhythm.at(view.seconds) * mark.light.seen(to) : 0.f;
         auto& scene = assets.scene();
         if (glow != mark.glow) {
             scene.setVisible(mark.card, glow > 0);

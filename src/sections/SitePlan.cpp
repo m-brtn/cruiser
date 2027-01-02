@@ -30,6 +30,13 @@ float Rhythm::at(double seconds) const {
     return glow;
 }
 
+float SitePlan::Flash::seen(glm::vec2 to) const {
+    if (screen.x == screen.y) return 1;
+    const auto after = [&](float from) { return std::fmod(glm::degrees(std::atan2(to.y, to.x)) - from + 720.f, 360.f); };
+    const float wide = std::fmod(screen.y - screen.x + 720.f, 360.f), in = after(screen.x);
+    return in >= wide ? 1.f : 1.f - glm::smoothstep(0.f, 2.f, std::min(in, wide - in));
+}
+
 namespace {
 std::istream& operator>>(std::istream& in, glm::vec2& v) { return in >> v.x >> v.y; }
 std::istream& operator>>(std::istream& in, glm::vec3& v) { return in >> v.x >> v.y >> v.z; }
@@ -147,6 +154,11 @@ quench::Result<SitePlan> SitePlan::parse(std::string_view text) {
             if (std::ranges::any_of(r.spans, [](float span) { return span <= 0; }) ||
                 std::accumulate(r.spans.begin(), r.spans.end(), 0.f) >= r.period || r.start < 0)
                 return wrong("the flashes do not fit their period");
+        } else if (kind == "screen") {
+            // Belongs to the light in the row before it.
+            glm::vec2 hides;
+            if (!(line >> hides) || plan.flashes.empty() || hides.x == hides.y) return wrong("not a screen");
+            plan.flashes.back().screen = hides;
         } else if (kind == "plant") {
             auto& p = plan.plants.emplace_back();
             if (!(line >> p.id >> p.at >> p.angle >> p.scale) || p.scale < .2f || p.scale > 2.5f) return wrong("not a plant");

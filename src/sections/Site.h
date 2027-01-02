@@ -95,7 +95,7 @@ public:
     // A lens that flashes, with a glare card of its own. All other lenses share the steady cards of one model.
     struct Mark {
         glm::vec3 at;
-        Rhythm rhythm;
+        SitePlan::Flash light;
         quench::render::InstanceId card{};
         float glow = 0;
     };

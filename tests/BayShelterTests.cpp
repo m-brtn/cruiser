@@ -73,8 +73,11 @@ struct Bay {
                               {"yard, north pier", yard(54, 60)},
                               {"yard, south pier", yard(-54, 60)},
                               {"harbour, turning circle", yard(5, 106)},
-                              {"harbour, entrance", {-2196.3f, -2661.2f}},
                               {"harbour, guest berth", yard(93.5f, 56.7f)}};
+        if (const auto* harbour = find("harbour"); harbour && harbour->flashes.size() == 2) {
+            const auto head = [&](int k) { return harbour->frame.world(glm::vec2(harbour->flashes[k].at.x, harbour->flashes[k].at.z)); };
+            out.push_back({"harbour, between the heads", .5f * (head(0) + head(1))});
+        }
         if (const auto* port = find("port")) {
             const auto at = [&](float x, float z) { return port->frame.world(glm::vec2(x, z)); };
             out.push_back({"port, cargo quay", at(118, 16)});
