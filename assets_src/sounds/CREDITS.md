@@ -123,6 +123,14 @@ OpenAI Sound for starter engagement and mechanical textures for Cruiser: Saltbay
 
 Starter and shutdown timing, mount vibration, resonances and sound insulation are estimates.
 
+## Cay 172 airframe
+
+`cay-172-airframe/Light.wav` matches the 48 kHz mono recording in
+[Saltwind](https://github.com/m-brtn/saltmarsh/tree/efa8057fac449e3bf5cbe0c7864f262a5b7d5393/Library/sounds/cay-172-airframe).
+The maintainer supplied a recording from Sound Effect Database. The quiet passages
+were joined, slowed slightly and filtered, with the strongest knocks removed.
+The same clip plays inside and outside. Gust response and audible range are estimates.
+
 ## Windscreen gates of the Bowrider and the Jet 190
 
 `bowrider-gate/Open.wav` and `bowrider-gate/Close.wav` come from the collection

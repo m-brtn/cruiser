@@ -2791,7 +2791,8 @@ In damp air they form more readily and last a little longer. The game
 estimates humidity from rain and cloud. Only the wingtips leave trails.
 
 Flying into a cloud changes the lift on each wing and rocks the aircraft
-gently. The ride smooths out between clouds and above their tops. The
+gently. The windows and panels rattle softly as gusts pass over the wings.
+The cabin quiets down between clouds and above their tops. The
 [flight check](scenarios/isles_cay_wings.txt) covers Free cruise, and
 Strategy's Fly view uses the same flight model.
 

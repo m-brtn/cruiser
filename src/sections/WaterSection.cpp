@@ -26,6 +26,7 @@
 #include "BowWater.h"
 #include "Bowrider.h"
 #include "BridgeDisplay.h"
+#include "CayAirframeSound.h"
 #include "CayGlass.h"
 #include "CayInstruments.h"
 #include "CayRig.h"
@@ -5762,6 +5763,7 @@ public:
     static_assert(PilotDrive::idle == PilotMotor::idle && PilotDrive::rated == PilotMotor::rated &&
                   PilotDrive::catchTime == PilotMotor::catchFrame / 48000.f);
     InboardSound<Cay172Motor> m_caySound;
+    CayAirframeSound m_airframe;
     BowriderSound m_rivaroSound;
     std::array<AnglerSound, FleetBoat::outboards.size()> m_anglerSounds;
     std::array<SquallSound, Rib::sides.size()> m_squallSounds;
@@ -5772,6 +5774,7 @@ public:
         m_sportSound.silence(mix, parked);
         for (auto& engine : m_pilotSounds) engine.silence(mix, parked);
         m_caySound.silence(mix);
+        m_airframe.silence(mix);
         m_rivaroSound.silence(mix, parked);
         for (auto& engine : m_anglerSounds) engine.silence(mix, parked);
         for (auto& engine : m_squallSounds) engine.silence(mix, parked);
@@ -6078,6 +6081,7 @@ public:
             for (auto* boat : {&m_audio.launch, &m_audio.cruiser, &m_audio.yacht})
                 for (auto& side : boat->bow) side.stop(mix);
             for (auto& side : m_audio.floats) side.stop(mix);
+            m_airframe.silence(mix);
             m_wiperSound.reset(mix);
             m_resetWaterAudio = false;
         }
@@ -6183,6 +6187,7 @@ public:
             m_caySound.update(mix, {InboardSource{input, emitter, gain, distance}},
                               m_plane.cranking() ? m_plane.startTime : -1.f);
             const float enclosure = flying() && m_cockpit && !m_drone ? 1.f : 0.f;
+            m_airframe.update(mix, m_plane, m_desc.level, enclosure > 0, dt);
             for (unsigned i = 0; i < 2; ++i) {
                 auto& water = m_audio.floats[i];
                 const auto& keel = m_soundContacts[i];
@@ -6202,6 +6207,7 @@ public:
             }
         } else {
             m_caySound.silence(mix);
+            m_airframe.silence(mix);
             for (auto& water : m_audio.floats) water.stop(mix);
         }
 
@@ -8010,6 +8016,9 @@ public:
         if (name == "plane_wing_left") return m_plane.wings.tip.x;
         if (name == "plane_wing_right") return m_plane.wings.tip.y;
         if (name == "plane_gust") return glm::length(m_plane.gust);
+        if (name == "plane_rattle") return m_airframe.gain;
+        if (name == "plane_rattle_playing") return m_airframe.playing();
+        if (name == "plane_rattle_inside") return m_airframe.inside;
         if (name == "plane_vortices") return m_vapour.streams[0].emitting + m_vapour.streams[1].emitting;
         if (name == "plane_vapour") {
             double count = 0;

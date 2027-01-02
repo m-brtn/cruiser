@@ -17,12 +17,14 @@ set plane_at -700,-600,320,0,52
 camera 0 4 12
 wait .4
 expect plane_gust == 0
+expect plane_rattle_playing == 0
 expect plane_wing_left > .035
 expect plane_wing_left < .06
 capture cruise.png
 down Down
 wait .65
 expect plane_load > 2
+expect plane_rattle == 0
 expect plane_wing_left > .07
 expect plane_wing_right > .07
 expect plane_vortices == 2
@@ -51,6 +53,10 @@ set plane_at -700,-600,1800,0,43
 camera 0 6 13
 wait 1
 until plane_gust > .25 2
+until plane_rattle_playing == 1 3
+expect plane_rattle_inside == 0
+expect plane_rattle > 0
+expect plane_rattle < 1.2
 expect plane_bank > -4
 expect plane_bank < 4
 expect plane_vapour > 0
@@ -60,6 +66,7 @@ mark plane_gust
 mark plane_wing_left
 mark plane_vapour
 wait .25
+expect plane_rattle_playing == 0
 expect d_plane_gust == 0
 expect d_plane_wing_left == 0
 expect d_plane_vapour == 0
@@ -68,11 +75,16 @@ tap V
 wait .5
 expect plane_cockpit == 1
 until plane_gust > .25 2
+expect plane_rattle_playing == 1
+expect plane_rattle_inside == 1
+expect plane_rattle > 0
 capture cockpit.png
 tap C
 set plane_at -700,-600,2600,0,39
 wait 1
 expect plane_gust == 0
+expect plane_rattle_playing == 0
+expect plane_rattle == 0
 expect plane_vortices == 0
 expect plane_vapour == 0
 capture above.png
@@ -93,4 +105,5 @@ tap R
 wait .4
 expect plane_vapour == 0
 expect plane_wing_left == 0
+expect plane_rattle_playing == 0
 quit
