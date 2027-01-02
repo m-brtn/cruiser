@@ -77,7 +77,8 @@ void crossing(int hz) {
     f.rpm = CayFlight::idleRpm + (CayFlight::ratedRpm - CayFlight::idleRpm) * f.throttle;
     f.pitch = .012f;
     f.alignFloats();
-    float bank = 0, low = 1, high = 1, spread = 0;
+    float bank = 0, low = 1, high = 1, spread = 0, travel = 0;
+    double vibration = 0;
     // A minute hands off at cruise trim. Sample the cloud once per frame and each wing at every flight step.
     for (int i = 0; i < 60 * hz; ++i) {
         weather.update(1. / hz);
@@ -90,10 +91,15 @@ void crossing(int hz) {
             low = std::min(low, f.load);
             high = std::max(high, f.load);
             spread = std::max(spread, std::abs(f.wings.tip.x - f.wings.tip.y));
+            const auto shake = f.wings.tip - f.wings.loaded;
+            vibration += glm::dot(shake, shake);
+            travel = std::max(travel, std::max(std::abs(f.wings.tip.x), std::abs(f.wings.tip.y)));
         }
     }
     check(low < .95f && high > 1.05f && low > .4f && high < 1.6f, "expected light changes of lift");
-    check(bank > .15f && bank < 5.f && spread > .0005f, "uneven lift should rock the wings gently");
+    check(bank > .15f && bank < 5.f, "uneven lift should rock the aircraft gently");
+    const double rms = std::sqrt(vibration / (2 * 60 * 120));
+    check(rms > .012 && rms < .022 && spread > .03f && travel < .12f, "missing or excessive local wing motion");
     check(std::abs(f.altitude - 1800) < 15 && !f.stall, "lost level flight");
     check(cloudGust(weather, f.centre(0), glm::mat3_cast(f.attitude)[0], 0) == glm::vec2(0), "gust outside cloud");
 }

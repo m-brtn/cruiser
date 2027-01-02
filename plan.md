@@ -106,9 +106,9 @@ of new and updated models and how to check it in the game.
 
   [Presets](src/sections/CruiserMenu.h) · [Water levels in Quench](https://github.com/m-brtn/Quench/blob/main/docs/water.md#quality-levels-and-fallbacks)
 
-- [x] **Cay 172 in rough air.** The wings flex under load, cloud gusts rock the plane and
-  [rattle the cabin](src/sections/CayAirframeSound.h). Thin
-  [wingtip trails](scenarios/isles_cay_wings.txt) form in damp air or a firm pull in clear air.
+- [x] **Cay 172 in rough air.** The [wingtips](src/sections/CayWings.h) flex under load and
+  respond separately to gusts. Turbulence rocks the plane and [rattles the cabin](src/sections/CayAirframeSound.h).
+  Thin [trails](scenarios/isles_cay_wings.txt) form in damp air or a firm pull in clear air.
 
 ### Boat materials and bump mapping
 

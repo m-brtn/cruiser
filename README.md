@@ -2790,8 +2790,9 @@ on one side. A firm pull can leave two thin white trails even in clear air.
 In damp air they form more readily and last a little longer. The game
 estimates humidity from rain and cloud. Only the wingtips leave trails.
 
-Flying into a cloud changes the lift on each wing and rocks the aircraft
-gently. The windows and panels rattle softly as gusts pass over the wings.
+Flying into a cloud rocks the aircraft gently. Watch the ends of the wings
+from behind. Each tip bobs as a gust passes under it, then settles once
+the air smooths out. The windows and panels rattle softly in rough air.
 The cabin quiets down between clouds and above their tops. The
 [flight check](scenarios/isles_cay_wings.txt) covers Free cruise, and
 Strategy's Fly view uses the same flight model.

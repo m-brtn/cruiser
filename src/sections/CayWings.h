@@ -11,20 +11,34 @@ namespace demo {
 // shape on the floats. Distances are in metres, port (+X) first.
 struct CayWings {
     glm::vec2 tip{0}, rate{0};
+    glm::vec2 loaded{0}, loadRate{0}; // lift alone, used for condensation
+    glm::vec2 meanBend{0};
     static constexpr float root = 3.f, reach = 2.43f;
 
-    void step(float dt, float load, float difference) {
+    void step(float dt, float load, float difference, glm::vec2 gust = {}) {
         // Estimates for a light, strut-braced wing. The spring follows signed
         // normal load, with a soft limit on the travel in aerobatics.
-        const auto bend = [](float g) { return .108f * std::tanh(g / 3.f); };
+        constexpr float travel = .108f;
+        const auto bend = [](float g) { return travel * std::tanh(g / 3.f); };
         const glm::vec2 target{bend(load + difference), bend(load - difference)};
-        // Exact damped spring over this step, at constant load.
         constexpr float decay = 11.f, frequency = 26.f; // per second, radians/s
         const float envelope = std::exp(-decay * dt);
+
+        // The unsupported tips feel each gust before the whole aircraft responds.
+        // Emphasise only quick changes. A loaded panel has less travel to spare.
+        const auto local = target + .05f * gust;
+        meanBend += (local - meanBend) * (1.f - envelope);
+        const auto shake = .065f * (1.f - glm::abs(target) / travel) * glm::tanh((local - meanBend) / .045f);
+
+        // Exact damped spring over this step, at constant load.
         const float c = envelope * std::cos(frequency * dt), s = envelope * std::sin(frequency * dt) / frequency;
-        const auto offset = tip - target;
-        tip = target + (c + decay * s) * offset + s * rate;
-        rate = (c - decay * s) * rate - (frequency * frequency + decay * decay) * s * offset;
+        const auto follow = [&](glm::vec2& position, glm::vec2& velocity, glm::vec2 goal) {
+            const auto offset = position - goal;
+            position = goal + (c + decay * s) * offset + s * velocity;
+            velocity = (c - decay * s) * velocity - (frequency * frequency + decay * decay) * s * offset;
+        };
+        follow(loaded, loadRate, target);
+        follow(tip, rate, target + shake);
     }
 
     // At the end of the lift strut's fairing the skin leaves the fixed

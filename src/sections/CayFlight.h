@@ -328,7 +328,9 @@ struct CayFlight {
             climb = velocity.y;
             altitude += climb * dt;
         }
-        wings.step(dt, load, difference);
+        // Project the unaveraged gust onto each panel. Its lift increment
+        // scales with airspeed, with the response calibrated at 45 m/s.
+        wings.step(dt, load, difference, gust * (axes[1].y * (1.f - separation) * airspeed / 45.f));
         pos += glm::vec2(velocity.x, velocity.z) * dt;
         waterContact(dt, surface, height);
     }

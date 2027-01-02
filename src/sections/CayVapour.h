@@ -47,8 +47,9 @@ struct CayVapour {
         const auto light = sky.skyAmbient + glm::vec3(sky.skyHorizon.g);
         for (int i = 0; i < 2; ++i) {
             auto& s = streams[i];
-            // Tip travel follows the load on this wing, including roll and gusts.
-            const float load = std::abs(flight.wings.tip[i]);
+            // Condensation follows lift. The strip starts on the moving tip
+            // below, but its strength stays steady as the tip springs back.
+            const float load = std::abs(flight.wings.loaded[i]);
             const float amount = flying * glm::smoothstep(.044f - .022f * damp, .076f - .029f * damp, load);
             const bool on = amount > (s.emitting ? .025f : .07f);
             if (!on && (!s.id || (!s.emitting && !scene.trail(s.id)->points()))) continue;

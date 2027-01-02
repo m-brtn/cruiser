@@ -51,6 +51,14 @@ void flex(float dt) {
     hold(1);
     check(wings.tip.x > .03f && wings.tip.x < .04f && wings.tip.x == wings.tip.y, "asymmetric cruise bend");
     const float cruise = wings.tip.x;
+    // A short updraught under the port panel bends only that tip. The
+    // lift used for condensation stays the same throughout the rebound.
+    for (int i = 0; i < int(std::round(.09f / dt)); ++i) wings.step(dt, 1, 0, {1, 0});
+    check(wings.tip.x > cruise + .02f && wings.tip.x < cruise + .06f &&
+              std::abs(wings.tip.y - cruise) < .0001f, "local gust not visible on the affected wing");
+    check(glm::length(wings.loaded - glm::vec2(cruise)) < .0001f, "vibration changed the vortex strength");
+    hold(1);
+    check(glm::length(wings.tip - glm::vec2(cruise)) < .0001f, "residual shake in steady air");
     wings.step(dt, 3, 0);
     check(wings.tip.x > cruise && wings.tip.x < cruise + .003f && wings.rate.x > 0, "bend without inertia");
     hold(3);

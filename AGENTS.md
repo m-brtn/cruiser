@@ -407,6 +407,9 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - After changes to Quench's clouds compare `FlightCloud.h` with `cloudFoot`, `cloudStood` and `heapsAt`.
   Check clear gaps between moving clouds, shower towers and the top of a closed deck. Gusts affect
   the flight model. The pilot feels that same motion through the seat.
+- Use the local gust on each wing for the brief motion of its tip. Keep the averaged lift for roll.
+  Start each trail at `CayWings::tip` and take its strength from `loaded` so it stays steady as the
+  wing springs back. Check the tips from chase in cloud and after a pull in clear air.
 - Use both wing gusts for [Cay 172 airframe sound](src/sections/CayAirframeSound.h).
   Keep the approved `cay-172-airframe/Light.wav` at its original level and overlap the
   passages during sustained turbulence. Listen from chase and both cockpit views,
