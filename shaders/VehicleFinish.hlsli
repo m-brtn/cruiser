@@ -96,7 +96,14 @@ QuenchSurface vehicleFinish(QuenchSurfaceInput i, float kind) {
     const float3 detail = s.normal - i.normal * dot(s.normal, i.normal);
     s.normal = normalize(s.normal + (quenchMaterial.params[0].y - 1.) * detail);
     [branch] if (kind == 21. || kind == 22. || kind == 30.) return vehicleGlass(s, i, p, kind == 22., kind == 30.);
-    const float dust = vehicleDust(p), facing = saturate(dot(i.view, i.normal));
+#if defined(QUENCH_ENTRY_surface_gbuffer_fs)
+    const float dust = 0.; // the prepass takes the normal and how sharp the mirror is
+#else
+    const float dust = vehicleDust(p);
+#endif
+    const float facing = saturate(dot(i.view, i.normal));
+    // An image in the lacquer of a car that is a few centimetres high on the screen is not worth a ray.
+    const float far = smoothstep(.012, .03, p.pixel);
     [branch] if (kind == 20. || kind == 31. || kind == 33.) {
         // Flakes of aluminium under the lacquer of most colours, none under white, red and yellow.
         const float3 c = s.albedo;
@@ -113,7 +120,7 @@ QuenchSurface vehicleFinish(QuenchSurfaceInput i, float kind) {
         const float mud = vehicleSpecks(p, .012, .5 * saturate(dust * 1.6)) ;
         const float film = saturate(.75 * dust + .55 * mud);
         s.coat = kind == 31. ? .55 : 1.;
-        s.coatRoughness = (kind == 20. ? .055 : kind == 33. ? .11 : .28) + .30 * dust;
+        s.coatRoughness = lerp(kind == 20. ? .055 : kind == 33. ? .11 : .32, .32, far) + .30 * dust;
         s.coatReflectance = .045 * (1. - .6 * mud);
         s.albedo = lerp(s.albedo, vehicleSoil, film);
         [branch] if (kind != 20.) {
@@ -144,10 +151,10 @@ QuenchSurface vehicleFinish(QuenchSurfaceInput i, float kind) {
         s.roughness = clamp(s.roughness, .30, .5);
         return s;
     }
-    if (kind == 24.) s.metallic = 1., s.roughness = clamp(s.roughness, .08, .2);
+    if (kind == 24.) s.metallic = 1., s.roughness = lerp(clamp(s.roughness, .08, .2), .32, far);
     if (kind == 25.) {
         s.coat = 1.;
-        s.coatRoughness = .04;
+        s.coatRoughness = lerp(.04, .32, far);
         s.coatReflectance = .045;
     }
     if (kind == 32.) s.roughness = .32;

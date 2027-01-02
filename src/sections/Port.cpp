@@ -248,6 +248,11 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
         Kind{"Vehicle zinc", 28},   Kind{"Vehicle iron", 28},      Kind{"Vehicle alloy", 28},
         Kind{"Vehicle lacquer", 28}, Kind{"Vehicle cloth", 29},    Kind{"Vehicle pane", 30},
         Kind{"Vehicle enamel", 31}, Kind{"Vehicle ceramic", 32},
+        Kind{"Cab enamel", 33},     Kind{"Chassis enamel", 31},    Kind{"Cab glass", 21, false, false, 95},
+        Kind{"Cab pane", 30},       Kind{"Clear lens", 22},        Kind{"Coloured lens", 25},
+        Kind{"Plated", 24},         Kind{"Bright trim", 24},       Kind{"Mirror glass", 24},
+        Kind{"Greased steel", 28},  Kind{"Moulded black", 27},     Kind{"Seat cloth", 29},
+        Kind{"Cabin cloth", 29},
         Kind{"Broomed concrete", 1, true}, Kind{"Asphalt", 2, true},
         Kind{"Patched asphalt", 3, true},  Kind{"Coral gravel", 4, true},
         Kind{"Slab paving", 5, true},      Kind{"Lamp lens", 7},
@@ -269,10 +274,9 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
         // front stays open as far as its rooms are drawn.
         Kind{"Clear pane", 13, false, false, 95},
         Kind{"Front glass", 13},                  Kind{"Front glass, tinted", 13},
-        Kind{"Cab glass", 13, false, false, 95},  Kind{"Clear lens", 13},
         // These are closed from the start and keep their colour: dark for a room, pale for the reflector of a headlamp.
         Kind{"Closed pane", 14},
-        Kind{"Front pane", 14},                   Kind{"Cab pane", 14},
+        Kind{"Front pane", 14},
         // Sheet steel and what it is painted with (PortSteel.hlsli).
         Kind{"Boxes sheet", 15},  Kind{"Boxes ribbed", 15}, Kind{"Print boxes", 15}, Kind{"Boxes far", 15},
         Kind{"Enamel", 16},       Kind{"Galvanised", 17},   Kind{"Sheds painted wall", 18},
