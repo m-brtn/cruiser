@@ -55,3 +55,7 @@ the same chairs, tables, six sunbed positions and cloth as the loose collection.
 are original Saltwind prints in Avenir Next Demi Bold. The brushed cases use the pilot boat's metal maps.
 The game places the repeating deck furniture from the same pack. The daylight and lamp fields for
 the lounge, watch floor and pantry come from the exported meshes and fixtures.
+
+The watch seats are instances of Saltwind's `bridge-chair` in the assembled wheelhouse,
+with the shared marine vinyl maps. The editable chair and its adjustable pivots are in
+[Watch.blend](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Boats/Liner/Watch.blend).

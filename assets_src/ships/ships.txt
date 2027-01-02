@@ -20,6 +20,7 @@ relief 0.57 Liner / Sling
 relief 0.57 Liner / Teak
 relief 0.74 Liner / Terry
 relief 0.28 Liner / Varnish
+relief 0.86 Liner / Watch vinyl
 relief 1.66 Port / Casting paint
 relief 1.2 Port / Coasters stone
 relief 1.81 Port / Gunmetal
