@@ -22,6 +22,12 @@ The makes, hauliers and plates are invented. Measures come from drawings and dat
 [galvanised steel and its weathering](https://galvanizeit.org/education-and-resources/publications/hot-dip-galvanized-steel-appearance-and-weathering),
 [box doors](https://commons.wikimedia.org/wiki/File:ISO-Container_Right-Door.jpg) and a [container yard](https://commons.wikimedia.org/wiki/File:Container_yard_in_Port_Of_Chittagong.JPG).
 
+## Cases folded like a flag
+
+Every part of the port got a number of its own in `custom.w`, so that no two boxes wear alike. The cases, racks, drums and forklifts are borrowed
+from the yard, and the shader of the yard takes that number for a flag from 0.5 on: half of them stood there as brown shards beside a whole shadow.
+Borrowed parts have no such number any more.
+
 ## Cost
 
 The car park in the frame of the maintainer, 1600 x 900, all settings as they start: 33.2 ms before and 35.4 ms after, in turns on the same Mac. The whole lot from above: 22.4 and 24.0 ms.
