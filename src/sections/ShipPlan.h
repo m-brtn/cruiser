@@ -35,6 +35,7 @@ struct ShipPlan {
         glm::vec3 pivot, axis;
         float spin = 0; // turns a minute. Of a shaft: for each knot. Of a rudder: the degrees hard over
         std::array<float, 3> rest{};
+        float helmRate = 0; // degrees per second, when specified on the rudder in Saltwind
         ShipWiper wiper;
         ShipRoof::Leaf cover;
         ShipMast mast;

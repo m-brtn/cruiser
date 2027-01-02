@@ -210,8 +210,8 @@ void Ships::dress(std::string_view path, MaterialDesc& m, SurfaceId cloth) const
     std::size_t field = 0;
     if (found != m_hullOf.end()) {
         const auto& rooms = m_plan.hulls[found->second].rooms;
-        // A lever has its own moving mesh. Its pivot stays inside the same bridge field as the panel.
-        const bool handle = name == "Liner / Power handle";
+        // A moving control keeps the same light field as the fixed parts of its desk.
+        const bool handle = name == "Liner / Power handle" || name == "Liner / Wheel grip" || name == "Liner / Helm order";
         auto at = handle ? std::ranges::find(rooms, Circuit::Bridge, &ShipPlan::Room::circuit)
                          : std::ranges::find(rooms, found->first, &ShipPlan::Room::model);
         if (at == rooms.end()) at = std::ranges::find(rooms, std::string_view{}, &ShipPlan::Room::model);
@@ -254,7 +254,7 @@ void Ships::dress(std::string_view path, MaterialDesc& m, SurfaceId cloth) const
         m = gloss::clearGlass(m); // clear guard over the power key
         return;
     }
-    if (name == "Liner / Bridge keys" && room) {
+    if ((name == "Liner / Bridge keys" || name == "Liner / Helm order") && room) {
         m.surface = m_surface;
         m.params[0] = {LegendKind, 0, 0, 0};
         m.textures[1] = m.textures[3]; // backlit ink. The switches have uniform metalness and roughness
@@ -606,7 +606,7 @@ bool Ships::turn(Ship& ship, const View& view) {
         // Hard over she turns through .57 of her length for each length that she makes (IMO MSC.137(76) allows a circle of five lengths,
         // most ships need three and a half).
         if (j.way == Way::Helm) rest = -j.spin * std::clamp(ship.turning * ship.hull->length / (.57f * std::max(1.f, std::abs(ship.speed))), -1.f, 1.f);
-        float most = (j.way == Way::Slide ? kSliding : kTurning) * dt;
+        float most = (j.way == Way::Slide ? kSliding : j.helmRate > 0 ? j.helmRate : kTurning) * dt;
         if (ship.land > 0 && ship.state == State::Port && j.name == "ramp") { // it lies on the landing while she stirs
             rest = onLand(ship, k, view.level);
             if (std::abs(rest - was) < .02f) rest = was;

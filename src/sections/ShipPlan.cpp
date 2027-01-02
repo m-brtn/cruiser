@@ -149,6 +149,8 @@ quench::Result<ShipPlan> ShipPlan::parse(std::string_view text) {
             const int kind = among(std::array<std::string_view, 10>{"turn", "slide", "shaft", "helm", "wipe", "cover", "scanner", "cups", "vane", "control"}, way);
             if (kind < 0) return wrong("moves in no known way");
             j.way = Joint::Way(kind);
+            if (j.way == Joint::Way::Helm && !(line >> std::ws).eof() && (!(line >> j.helmRate) || j.helmRate <= 0))
+                return wrong("not a steering rate");
             if (j.way == Joint::Way::Wipe) {
                 auto& w = j.wiper;
                 if (!(line >> w.stroke >> w.speed >> w.ramp >> w.reach) || !w.valid()) return wrong("not a wiper drive");

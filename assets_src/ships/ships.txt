@@ -406,7 +406,7 @@ lamp masthead spa - -0.7 1.96 4.03 0.93011 0.95597 0.94731 0.035 round 0 225
 lamp stern spa - -0.7 1.96 4.06 0.93011 0.95597 0.94731 0.035 round -180 135
 
 hull ship-bay-tern-hull feeder 159.7 24.5 8.6 40.5 22930 1.7 14 0 0 0.064
-joint rudder - helm 0 -1.4 72.45 0 1 0 35 0 0 0
+joint rudder - helm 0 -1.4 72.45 0 1 0 35 0 0 0 2.3
 joint propeller - shaft 0 -5.4 68.7 0 0 -1 5.25 0 0 0
 joint scanner-1 - turn 0 34.85 61.25 0 -1 0 24 0 0 0
 joint scanner-2 - turn 0 37.4 61.35 0 -1 0 24 0 0 0
@@ -649,8 +649,8 @@ lamp stern spa - 0 9.6 -1.165 0.93011 0.95597 0.94731 0.12 round -180 135
 lamp towing spa - 0 11.65 -1.165 1 0.54572 0.01161 0.12 round -180 135
 
 hull ship-hesperine-hull liner 270 32.2 7.9 53.4 40950 2.08 17.9 5.9 0 0.072
-joint rudder-starboard - helm 5.9 -0.95 126.5 0 1 0 35 0 0 0
-joint rudder-port - helm -5.9 -0.95 126.5 0 1 0 35 0 0 0
+joint rudder-starboard - helm 5.9 -0.95 126.5 0 1 0 35 0 0 0 2.3
+joint rudder-port - helm -5.9 -0.95 126.5 0 1 0 35 0 0 0 2.3
 joint propeller-starboard - shaft 5.9 -4.9 118.4 0.0152 -0.0366 0.9992 5.83333 0 0 0
 joint propeller-port - shaft -5.9 -4.9 118.4 0.0152 0.0366 -0.9992 5.83333 0 0 0
 joint cover-1 - cover 0 32.32 24.66 0 0 1 0 0 0 0 15.99 60.5452 0.05 880
@@ -693,6 +693,7 @@ joint scanner-2 - scanner -1.698 47.687 -44.66 0 -1 0 30 0 0 0 1.65 1.22 0 466
 joint scanner-3 - scanner 0 45.116 -46.64 0 -1 0 23.5 0 0 0 2.2 1.44 0 555
 joint wind-vane - vane 0.984 52.21 -44 0 1 0 0 0 0 0 0.47 0.73 0.8 43
 joint wind-cups - cups 0.984 52.012 -44 0 1 0 31.20685 0 0 0 0.47 0.73 0.8 43
+joint follow-up - control 0 27.913 -87.473 0 -0.50754 -0.86163 0 0 0 0 150 0 40 90 64 rudder-starboard
 joint power-port - control -17.42946 27.9716 -84.06254 -0.24192 0 0.9703 0 0 0 0 78 20 24 115 64 -
 joint power-main - control 2.75955 27.9716 -87.36099 -0.98769 0 -0.15643 0 0 0 0 78 20 24 115 64 -
 joint power-starboard - control 17.61961 27.9716 -83.29989 -0.24192 0 -0.9703 0 0 0 0 78 20 24 115 64 -
@@ -988,6 +989,7 @@ part ship-liner-scanner-2 spa scanner-2 - 28 74 158 466 -2.60437 47.541 -45.7075
 part ship-liner-scanner-3 spa scanner-3 - 28 74 158 555 -1.95481 44.856 -47.91584 1.95481 45.296 -45.36416  0 0 0 0 0
 part ship-liner-wind-vane spa wind-vane - 5 14 27 43 0.957 52.129 -44.154 1.011 52.291 -43.801  0 0 0 0 0
 part ship-liner-wind-cups spa wind-cups - 5 14 27 43 0.89952 51.974 -44.12674 1.124 52.05 -43.87645  0 0 0 0 0
+part ship-liner-handwheel spa follow-up - 5 14 31 64 -0.1155 27.86633 -87.49205 0.1155 28.03222 -87.30267  0 0 0 0 0
 part ship-liner-telegraph-port spa power-port - 5 14 31 64 -17.4543 27.9606 -84.12273 -17.40462 28.0662 -84.00233  0 0 0 0 0
 part ship-liner-telegraph-main spa power-main - 5 14 31 64 2.69914 27.9606 -87.38101 2.81995 28.0662 -87.34097  0 0 0 0 0
 part ship-liner-telegraph-starboard spa power-starboard - 5 14 31 64 17.59477 27.9606 -83.36008 17.64445 28.0662 -83.23969  0 0 0 0 0

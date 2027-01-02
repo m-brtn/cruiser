@@ -188,7 +188,7 @@ class Model:
 
         def lettered(entry):
             return any(word in entry["name"] for word in ("Livery", "Lettering", "Names", "Print", "Sign", "Marks", "Flag", "flag",
-                                                          "Bridge LCD", "Bridge keys", "Liner / Colours"))
+                                                          "Bridge LCD", "Bridge keys", "Helm order", "Liner / Colours"))
 
         # The largest sheet with lettering is map 0 of its model, where TextureSizes.h finds it.
         prints = {entry["pbrMetallicRoughness"]["baseColorTexture"]["index"] for entry in index["materials"]
@@ -200,7 +200,7 @@ class Model:
 
         # Both faces and the emission map of the control legends need the same lower size limit.
         for number in self.finishes(lod):
-            if number != LENS and index["materials"][number]["name"] == "Liner / Bridge keys":
+            if number != LENS and index["materials"][number]["name"] in ("Liner / Bridge keys", "Liner / Helm order"):
                 texture(index["materials"][number]["emissiveTexture"]["index"], True)
 
         def finish(number):
@@ -497,6 +497,8 @@ def from_tables(pack, catalog):
                 j.update(way="shaft", spin=r["rpm"] / speed)
             elif "rudder" in name:
                 j.update(way="helm", spin=r["range"][1])
+                if "rate" in r:
+                    j["drive"] = [r["rate"]]
             joints[slug(name)] = j
             for member in r["members"]:
                 hangs[member] = slug(name)  # the last one is the nearest: a propeller hangs on its thruster, which comes first

@@ -27,6 +27,7 @@ inline bool lettered(std::string_view path) {
     // The bridge shares a display, key colour and key emission sheet. Keep the whole set readable.
     if (path.find("ships/ship-liner-watch-lod0_") != path.npos &&
         (path.find("-lod0_1.") != path.npos || path.find("-lod0_2.") != path.npos)) return true;
+    if (path.find("ships/ship-liner-handwheel-lod0_1.") != path.npos) return true;
     // import_ships.py puts the names and marks of a ship first.
     if (path.find("ships/") != path.npos && path.find("-lod0_0.") != path.npos) return true;
     return std::ranges::any_of(sheets, [&](std::string_view sheet) { return path.find(sheet) != path.npos; });

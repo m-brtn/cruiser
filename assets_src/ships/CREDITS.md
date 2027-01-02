@@ -62,7 +62,9 @@ with the shared marine vinyl maps. The editable chair and its adjustable pivots 
 
 The [bridge electronics](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Boats/Liner/Controls.blend)
 and the desks use Saltwind's separate catalogue fittings and prints. The twin controls
-use the catalogued Metal N relief with a separate moving chrome finish. The source of
+use the catalogued Metal N relief with a separate moving chrome finish.
+The helmsman's desk uses the standalone follow-up wheel. The under-glass
+order band and fixed index share the backlit control print. The source of
 the original labels and readouts is [port_more_liner_maps.py](https://github.com/m-brtn/saltmarsh/blob/main/Library/port_more_liner_maps.py).
 The [working notes](../../devlog/2027-01-02-liner.md#navigation-and-manoeuvring-desks)
 give the drawing and photograph references and the limits of the simulation.

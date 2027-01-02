@@ -37,12 +37,29 @@ void bridgeControls(const ShipPlan& plan) {
     using Way = ShipPlan::Joint::Way;
     for (const auto& h : plan.hulls) {
         if (h.kind != "liner") continue;
-        int n = 0;
+        int n = 0, wheels = 0;
         for (const auto& j : h.joints) {
             if (j.way != Way::Control) continue;
             const auto& c = j.control;
             check(c.valid(), "valid travel on the control");
-            if (c.rudder >= 0) continue;
+            if (c.rudder >= 0) {
+                ++wheels;
+                check(c.rudder == h.display.rudder, "the LCD and wheel use the same rudder");
+                const float rate = h.joints[std::size_t(c.rudder)].helmRate;
+                check(rate == 2.3f, "the steering gear has its own travel rate", rate);
+                if (rate <= 0) continue;
+                check(c.order(-40) == -150.f && c.order(50.f) == 150.f, "the steering unit has two stops");
+                check(std::abs(j.axis.z + .86163f) < .00001f && std::abs(j.axis.y + .50754f) < .00001f, "a starboard order turns the wheel clockwise");
+                for (float tick : {1.f/30, 1.f/60, 1.f/120}) {
+                    float rudder = -35.f, rim = c.order(rudder);
+                    while (rudder < 35.f) {
+                        rudder = std::min(35.f, rudder + rate*tick);
+                        rim = c.advance(rim, rudder, tick);
+                        check(std::abs(rim / 3.75f - rudder) < .0001f, "illuminated scale agrees with the joint");
+                    }
+                }
+                continue;
+            }
             ++n;
             check(c.order(0) == 0 && c.order(.01f) > 20.f, "the telegraph engages at the first detent");
             check(c.order(-6.f) == -34.5f && c.order(24.f) == 78.f && c.order(-50.f) == -78.f, "both directions and hard stops");
@@ -56,6 +73,7 @@ void bridgeControls(const ShipPlan& plan) {
                 check(a == 78.f && c.advance(a, 0, 0) == a, "a lever reaches its stop and pauses");
             }
         }
+        check(wheels == 1, "one steering wheel on the centre line", wheels);
         check(n == 3, "one pair of power handles at the main console and one on each wing", n);
     }
     const auto text = read(ASSETS "/ships/ships.txt");
@@ -68,6 +86,15 @@ void bridgeControls(const ShipPlan& plan) {
             auto broken = text;
             broken.replace(where, drive.size(), row);
             check(!ShipPlan::parse(broken), "bad bridge drive rejected");
+        }
+    auto rate = text.find("joint rudder-starboard - helm ");
+    if (rate != std::string::npos) rate = text.find(" 2.3\n", rate);
+    check(rate != std::string::npos, "installed steering rate");
+    if (rate != std::string::npos)
+        for (const char* value : {"0", "-2", "none", "2.3 second"}) {
+            auto broken = text;
+            broken.replace(rate + 1, 3, value);
+            check(!ShipPlan::parse(broken), "bad steering rate rejected");
         }
 }
 

@@ -413,6 +413,10 @@ set(ship_models
     ships/ship-liner-wind-cups-lod1.glb
     ships/ship-liner-wind-cups-lod2.glb
     ships/ship-liner-wind-cups-lod3.glb
+    ships/ship-liner-handwheel-lod0.glb
+    ships/ship-liner-handwheel-lod1.glb
+    ships/ship-liner-handwheel-lod2.glb
+    ships/ship-liner-handwheel-lod3.glb
     ships/ship-liner-telegraph-port-lod0.glb
     ships/ship-liner-telegraph-port-lod1.glb
     ships/ship-liner-telegraph-port-lod2.glb
