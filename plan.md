@@ -91,6 +91,21 @@ of new and updated models and how to check it in the game.
 
   [The great bay](README.md#great-bay) · [Nine views](scenarios/isles_bay.txt) · [What was measured and what is open](devlog/2026-12-26.md)
 
+- [ ] **Keep the waves on Performance.** Reported by the maintainer: when Graphics goes down to Performance, waves disappear from the
+  sea, and that changes the game, in a storm for example. A preset may take detail off the water. The sea that a
+  boat has to cross stays the same on all of them.
+  - [ ] **Find out what gets lost.** Performance sets **Water** to Low, and phones start with it. In Quench that means a quarter
+    of Medium's waves in each cascade and a mesh twice as coarse, without caustics or the scene's reflection. The hulls
+    ride on waves of their own (`m_waves` in `WaterSection.cpp`), the same at every level. So the picture and the motion of the boat may
+    disagree, which has not been checked yet. Film one storm on Low, Medium and High from the wheel, from chase
+    and from the air, and compare the height of the sea beside the hull with what the hull rides on.
+  - [ ] **Show every wave that moves a boat at every level.** Height, length and steepness stay. Save on ripples, foam,
+    reflections and the far water instead. If Low cannot draw them, the change belongs in Quench.
+  - [ ] **Check it in the game.** The same run into a storm on all three presets: when a crest can be seen coming, hard landings, water over the bow,
+    the surf and the lee of the moles. Measure the frame on Performance before and after, on a phone too.
+
+  [Presets](src/sections/CruiserMenu.h) · [Water levels in Quench](https://github.com/m-brtn/Quench/blob/main/docs/water.md#quality-levels-and-fallbacks)
+
 ### Boat materials and bump mapping
 
 For every new or refined boat below, check the
