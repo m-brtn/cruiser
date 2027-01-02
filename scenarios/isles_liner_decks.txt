@@ -96,12 +96,54 @@ until bay_ready == 1 60
 until assets_loading == 0 60
 wait .36
 capture c.png
+set drone -986.2207,20.54,-5048.0762,-107.6001,-12.4142,51
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture c-balcony.png
+set drone -999.6349,28.38,-5001.1211,57.9010,-4.2626,53
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture lido.png
+set drone -1018.44605,25.0850,-5032.11149,22.1679,-18.5764,33.7812
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture cut-return.png
+set drone -1021.88506,7.1900,-5032.98631,75.5465,-3.1429,29.8628
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture cut-lower.png
+set drone -971.64589,6.5400,-4967.38841,39.5781,24.5026,34.9360
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture fairlead.png
+set drone -1105.24179,6.9000,-5160.02388,91.9228,-11.0199,35.4009
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture roller.png
 set drone -1017.8200,22.88,-5033.1499,-5.6983,-12.9183,68
 wait .16
 until bay_ready == 1 60
 until assets_loading == 0 60
 wait .36
 capture inside.png
+set drone -1012.97351,22.7700,-5027.88700,-127.4156,-48.0727,80.5384
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture cabinpair.png
 set drone -1023.2695,40.50,-5051.6494,111.3672,-37.4680,48
 wait .16
 until bay_ready == 1 60
@@ -120,6 +162,12 @@ until bay_ready == 1 60
 until assets_loading == 0 60
 wait .36
 capture bar.png
+set drone -1000.55902,29.4766,-5037.08559,-62.0778,-5.3514,80.7252
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture pavilionbar.png
 set drone -998.7038,29.20,-5040.3554,-143.6647,-2.3833,52
 wait .16
 until bay_ready == 1 60
@@ -144,7 +192,7 @@ until bay_ready == 1 60
 until assets_loading == 0 60
 wait .36
 capture coffee.png
-set drone -1010.3003,29.30,-5035.3093,106.6078,-31.7415,58
+set drone -995.06169,30.4300,-5042.81703,-95.6782,-36.0638,55.6555
 wait .16
 until bay_ready == 1 60
 until assets_loading == 0 60
@@ -199,6 +247,18 @@ until bay_ready == 1 60
 until assets_loading == 0 60
 wait .36
 capture sun-rooms.png
+set drone -989.24351,20.5400,-5052.55090,-105.4515,-11.0236,30.5986
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture cut-window.png
+set drone -970.41796,7.7700,-4970.23327,66.9890,28.2512,24.8791
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture weld.png
 set drone -1023.2695,40.50,-5051.6494,111.3672,-37.4680,48
 wait .16
 until bay_ready == 1 60
@@ -289,6 +349,10 @@ wait .36
 capture weather-stop.png
 expect ship_ship-hesperine_scanners == 0
 expect ship_ship-hesperine_cups == 0
+expect ship_ship-hesperine_sweep == -1
+expect ship_ship-hesperine_rpm == 0
+expect ship_ship-hesperine_targets == 0
+expect ships_written == 0
 set wind_from 19
 set wind 7
 wait 2
@@ -296,6 +360,8 @@ expect ship_ship-hesperine_cups > 1
 set ship_state ship-hesperine=anchor
 wait 2.45
 expect ship_ship-hesperine_scanners == 3
+expect ship_ship-hesperine_sweep >= 0
+expect ship_ship-hesperine_targets == 2
 set drone -989.7237,47.97,-5024.6754,-68.2668,-10.3281,48
 wait .16
 until bay_ready == 1 60
@@ -303,7 +369,10 @@ until assets_loading == 0 60
 wait .36
 capture anchor-scan.png
 set ship_state ship-hesperine=port
-wait 1.65
+wait .1
+expect ship_ship-hesperine_sweep == -1
+expect ship_ship-hesperine_scanners == 3
+wait 1.55
 expect ship_ship-hesperine_scanners == 0
 set sky storm
 set wind 5
@@ -325,18 +394,6 @@ wait 4
 expect ship_ship-hesperine_wipers == 0
 capture parked.png
 set wind 0
-set drone -970.5919,28.31,-4988.0925,156.4006,-47.2401,43
-wait .16
-until bay_ready == 1 60
-until assets_loading == 0 60
-wait .36
-capture neutral.png
-set ship_turn ship-hesperine=16
-wait 1.06
-expect ship_ship-hesperine_bowpitch > 29.99
-expect ship_ship-hesperine_sternpitch < -29.99
-capture docking.png
-set ship_turn ship-hesperine=0
 
 # Use the sister to start at a dry berth with the four leaves fully open.
 set ships liner=ship-marisande
@@ -350,6 +407,18 @@ until bay_ready == 1 60
 until assets_loading == 0 60
 wait .36
 capture sister-bar.png
+set drone -971.64589,6.5400,-4967.38841,39.5781,24.5026,34.9360
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture sister-fairlead.png
+set drone -1021.88506,7.1900,-5032.98631,75.5465,-3.1429,29.8628
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture sister-lower.png
 set drone -1040.4331,45.55,-5057.2274,17.8426,-27.9403,37
 wait .16
 until bay_ready == 1 60
@@ -363,6 +432,61 @@ expect ship_ship-marisande_roof > 0.47
 capture roof-half.png
 until ship_ship-marisande_roof == 0 75
 capture roof-closed.png
+
+# A turn casts off the lines. Give the order only after the change of ships.
+set drone -970.5919,28.31,-4988.0925,156.4006,-47.2401,43
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture neutral.png
+set ship_turn ship-marisande=16
+wait 1.06
+expect ship_ship-marisande_bowpitch > 29.99
+expect ship_ship-marisande_sternpitch < -29.99
+capture docking.png
+set ship_turn ship-marisande=0
+
+# Keep the mast and closed roof in view as the hull starts moving.
+set drone -1040.4331,45.55,-5057.2274,17.8426,-27.9403,37
+wait .16
+until bay_ready == 1 60
+until ships_waiting == 0 60
+until assets_loading == 0 60
+wait .36
+expect ship_ship-marisande_bowpitch == 0
+expect ship_ship-marisande_sternpitch == 0
+mark ship_ship-marisande_z
+set ship_speed ship-marisande=6
+wait 2
+expect d_ship_ship-marisande_z > 4
+expect ship_ship-marisande_lines == 0
+expect ship_ship-marisande_roof == 0
+expect ship_ship-marisande_scanners == 3
+expect ship_ship-marisande_rpm > 34.9
+expect ship_ship-marisande_rpm < 35.1
+capture departure.png
+
+# Cross the switch to a single hull and return to the moving bridge.
+set drone -1771.8464,37.00,-4551.9919,55.9595,-1.3220,34
+wait .25
+until bay_ready == 1 60
+until ships_waiting == 0 60
+until assets_loading == 0 60
+wait .45
+expect ship_ship-marisande_lod >= 4
+capture harbour.png
+set drone -946.4500,33.00,-4955.8900,-34.3500,-8.7,51
+wait .25
+until bay_ready == 1 60
+until ships_waiting == 0 60
+until assets_loading == 0 60
+wait .45
+expect ship_ship-marisande_lod >= 0
+expect ship_ship-marisande_lod < 4
+expect ship_ship-marisande_roof == 0
+expect ship_ship-marisande_lever > 0
+capture bridge-return.png
 expect indirect == 5
 expect sun_shadows == 1
 quit
