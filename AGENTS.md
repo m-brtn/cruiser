@@ -979,11 +979,15 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   - a burst that slides aside in one piece as it ends;
   - a burst that is too tall for the wave that makes it. Its height belongs to Quench and is fitted to field measurements: never raise it for effect;
   - white threads drawn into it;
+  - soft round puffs, which look like blurred balls from nearby and from afar;
+  - drops that grow as the burst does. A texture drawn larger has no more detail to give and becomes a blurred cloud. Quench gives a drop a width in metres
+    that stays;
+  - bursts that are massive and stand in single heaps. Most of the water is low and flies along the whole stone;
   - foam on the sea made of small soft clouds. Its net has hard rims and real windows;
   - water that comes up through a deck or a quay;
   - foam in a net of lines on steep rock, and white water that stays on the stone. It is clear as soon as the wave drops away.
   - armour stones like triangles, and a texture drawn out on one side of a stone.
-- What the maintainer accepted: a smooth white body without grain, clumps and single drops only at its rim, all of it falling straight down. A film for
+- What the maintainer accepted earlier: a smooth white body without grain, clumps and single drops only at its rim, all of it falling straight down. A film for
   the maintainer is close, slow enough and holds one whole wave. Look at it frame by frame first.
 - Stone that is not bed stays dry and throws no foam. If a mole looks like that, check that the export and the code fit together (`bay_surf_tests table`).
 - Judge it beside photographs of the same kind of shore: a cliff in deep water, a mound of stones and a wall each look different. Link the photographs, never copy them.
