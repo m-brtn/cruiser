@@ -319,7 +319,7 @@ quench_add_game(cruiser
     COOKED_ASSETS cruiser_shared cruiser_perches cruiser_wildlife cruiser_finishes ${port_plan} cruiser_ship_plan ${bay_pictures} cruiser_sounds cruiser_licences ${menu_assets}
     SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp src/MainMenu.cpp src/BoatShow.cpp src/MenuChart.cpp src/MenuButtons.cpp src/MenuGlass.cpp src/Slices.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
-            src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/BayShelter.cpp src/sections/BaySurf.cpp src/sections/SaltwindYard.cpp src/sections/Site.cpp src/sections/Port.cpp src/sections/PortNight.cpp src/sections/SitePlan.cpp src/sections/SiteGround.cpp src/sections/Ships.cpp src/sections/ShipPlan.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BaySolids.cpp src/sections/BayGrass.cpp
+            src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/BayShelter.cpp src/sections/BaySurf.cpp src/sections/SurfSound.cpp src/sections/SurfSand.cpp src/sections/SaltwindYard.cpp src/sections/Site.cpp src/sections/Port.cpp src/sections/PortNight.cpp src/sections/SitePlan.cpp src/sections/SiteGround.cpp src/sections/Ships.cpp src/sections/ShipPlan.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BaySolids.cpp src/sections/BayGrass.cpp
             src/sections/WaterSection.cpp src/sections/PauseMenu.cpp src/sections/HelmConsole.cpp
             src/sections/BayGulls.cpp src/sections/BayHabitat.cpp src/sections/GullFlock.cpp src/sections/GullCoast.cpp
             src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
@@ -752,6 +752,10 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_include_directories(marine_horn_tests PRIVATE src/sections)
     target_link_libraries(marine_horn_tests PRIVATE quench_audio quench_glm)
     add_test(NAME marine_horn COMMAND marine_horn_tests)
+    add_executable(surf_sound_tests tests/SurfSoundTests.cpp src/sections/SurfSound.cpp src/sections/SurfSand.cpp)
+    target_include_directories(surf_sound_tests PRIVATE src/sections src)
+    target_link_libraries(surf_sound_tests PRIVATE quench_render quench_audio)
+    add_test(NAME surf_sound COMMAND surf_sound_tests "${CMAKE_CURRENT_SOURCE_DIR}/assets_src")
     add_executable(wiper_sound_tests tests/WiperSoundTests.cpp)
     target_include_directories(wiper_sound_tests PRIVATE src/sections)
     target_link_libraries(wiper_sound_tests PRIVATE quench_audio quench_glm)
@@ -1063,6 +1067,13 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view})
         set_tests_properties(${view} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     endforeach()
+    if(harbour_views)
+        add_test(NAME isles_surf_sound COMMAND cruiser --isles --frame-size 480x270 --offscreen --no-settings
+            --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/isles_surf_sound.txt
+            --audio-capture ${CMAKE_CURRENT_BINARY_DIR}/checks/isles_surf_sound.wav
+            --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/isles_surf_sound)
+        set_tests_properties(isles_surf_sound PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    endif()
     if(cluster_lod_api)
         add_test(NAME isles_port_clusters COMMAND cruiser --port --cluster-lod --frame-size 960x540 --offscreen --no-settings
             --no-audio --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/isles_port_clusters.txt
