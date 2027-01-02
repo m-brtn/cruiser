@@ -80,3 +80,8 @@ on the bridge wings share Saltwind's `searchlight-463` with its `halogen-gy16` c
 The rolled-sleeve maps `ship_liner_beam_a.jpg`, `ship_liner_beam_n.jpg` and `ship_liner_beam_mr.png`
 are original work in Saltwind. The [model notes](../../devlog/2027-01-02-liner.md#bridge-searchlights)
 give the drawing and photograph references and the estimated dimensions.
+
+The [wind sensor](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Boats/Liner/Wind.blend)
+uses `wind-sensor-base`, `cup-anemometer` and `wind-vane` from the Saltwind catalogue at all
+four levels. See the [instrument notes](../../devlog/2027-01-02-liner.md#mast-instruments)
+for the dimensions, photograph and estimated calibration.

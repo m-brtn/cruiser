@@ -241,6 +241,10 @@ set(ship_models
     ships/ship-liner-searchlight-463-lod1.glb
     ships/ship-liner-searchlight-463-lod2.glb
     ships/ship-liner-searchlight-463-lod3.glb
+    ships/ship-liner-wind-head-lod0.glb
+    ships/ship-liner-wind-head-lod1.glb
+    ships/ship-liner-wind-head-lod2.glb
+    ships/ship-liner-wind-head-lod3.glb
     ships/ship-hesperine-hull-at-sea-lod0.glb
     ships/ship-hesperine-hull-at-sea-lod1.glb
     ships/ship-hesperine-hull-at-sea-lod2.glb

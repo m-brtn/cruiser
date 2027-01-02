@@ -490,7 +490,8 @@ def from_tables(pack, catalog):
             elif "cover" in r:
                 j.update(way="cover", drive=[r[k] for k in ("cover", "duration", "ramp", "reach")], levels=r["levels"])
             elif r.get("motor") in ("scanner", "cups", "vane"):
-                j.update(way=r["motor"], spin=r["rpm"], drive=[r[k] for k in ("runUp", "coast", "threshold", "reach")], levels=r["levels"])
+                j.update(way=r["motor"], spin=r["rpm"], drive=[r[k] for k in ("runUp", "coast", "threshold", "reach")],
+                         levels=r["levels"], bounds=r.get("bounds"))
             elif "scanner" in name:
                 j["spin"] = r["rpm"]
             elif "rpm" in r:
@@ -539,7 +540,8 @@ def from_tables(pack, catalog):
                 parts.append(dict(model=f"{key}-{word}" if word else key, members=members, lights={} if parts else light(sea, 0), **near))
             for item in separate:
                 if "pieces" not in item:
-                    parts.append(dict(model="ship-" + item["member"], members=[item["member"]], reach=item["reach"], levels=item["levels"]))
+                    parts.append(dict(model="ship-" + item["member"], members=[item["member"]], reach=item["reach"], levels=item["levels"],
+                                      bounds=item.get("bounds")))
                     continue
                 # Saltwind gives both the whole deck and the corresponding meshes in their own frames.
                 # A row contains a pose and optionally an RGB tint that belongs to this part alone.
@@ -563,7 +565,8 @@ def from_tables(pack, catalog):
             for member, joint in hangs.items():
                 motion = joints[joint]
                 if motion.get("way") in ("wipe", "cover", "scanner", "cups", "vane", "control"):
-                    parts.append(dict(model="ship-" + member, members=[member], joint=joint, reach=motion["drive"][-1], levels=motion["levels"]))
+                    parts.append(dict(model="ship-" + member, members=[member], joint=joint, reach=motion["drive"][-1], levels=motion["levels"],
+                                      bounds=motion.get("bounds")))
                     continue
                 largest = max(c["hi"][k] - c["lo"][k] for p in pack.index["meshes"][member] for c in p["lods"] if c for k in range(3))
                 parts.append(dict(model="ship-" + member, members=[member], joint=joint, reach=70 if member in below else round(200 * largest)))
@@ -703,7 +706,7 @@ class Fleet:
             return [(far["model"], None, 6.25 * length, [12 * length, 25 * length, 50 * length])] if last else []
         number, count = {}, 0
         for p in common + own:  # as Ships::load counts them: the paint of a sister goes with the hull that it lies on
-            twin = next((q for q in common if q is not p and p in own and "bounds" in p and q.get("bounds") == p["bounds"] and q.get("when") == p.get("when")), None)
+            twin = next((q for q in common if q is not p and p in own and p.get("bounds") and q.get("bounds") == p["bounds"] and q.get("when") == p.get("when")), None)
             number[id(p)] = number[id(twin)] if twin else count
             count += 0 if twin else len(self.places(p))
         out = []

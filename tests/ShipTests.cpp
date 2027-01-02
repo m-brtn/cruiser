@@ -306,6 +306,15 @@ void mastDrives(const ShipPlan& ships) {
     for (const auto& h : ships.hulls) {
         if (h.kind != "liner") continue;
         int xBand = 0, sBand = 0, cups = 0, vanes = 0;
+        const auto housing = std::ranges::find(h.parts, "ship-liner-wind-head", &ShipPlan::Part::model);
+        check(housing != h.parts.end() && housing->joint == -1, "fixed wind instrument on the mast arm");
+        for (const char* model : {"ship-liner-wind-cups", "ship-liner-wind-vane"}) {
+            const auto part = std::ranges::find(h.parts, model, &ShipPlan::Part::model);
+            check(housing != h.parts.end() && part != h.parts.end() && part->joint >= 0 &&
+                      part->levels == housing->levels && part->reach == housing->reach &&
+                      part->low == housing->low && part->high == housing->high,
+                  "both rotors and their common support share one switching box");
+        }
         for (const auto& j : h.joints) {
             const auto& d = j.mast;
             if (j.way == Way::Scanner) {
@@ -331,13 +340,16 @@ void mastDrives(const ShipPlan& ships) {
                 float rpm = 0, angle = 0;
                 check(d.cups(rpm, angle, j.spin, .79f, 3.f) == 0, "stationary below starting speed");
                 for (int i = 0; i < 1200; ++i) angle = d.cups(rpm, angle, j.spin, 7.f, 1.f / 120.f);
-                check(std::abs(rpm - 218.4485f) < .05f, "wind speed over three times the cup centre radius", rpm);
+                const float gain = 60.f / (glm::two_pi<float>() * 3.f * .100f);
+                check(std::abs(j.spin - gain) < .00001f && std::abs(rpm - 7.f * gain) < .05f, "100 mm arms at 7 m/s", rpm);
+                check(housing != h.parts.end() && std::abs(j.pivot.y - housing->low.y - .474f) < .00001f, "cups above both fins");
                 const auto before = rpm;
                 check(d.cups(rpm, angle, j.spin, 17.f, 0) == angle && rpm == before, "cups stop in a pause");
                 for (int i = 0; i < 1200; ++i) angle = d.cups(rpm, angle, j.spin, 0, 1.f / 120.f);
                 check(rpm == 0, "cups settle in calm air");
             } else if (j.way == Way::Vane) {
                 ++vanes;
+                check(housing != h.parts.end() && std::abs(j.pivot.y - housing->low.y - .315f) < .00001f, "vane on the lower bearing");
                 float angle = d.vane(178.f, {-.4f, -9.f}, .1f);
                 check(angle > 178.f || angle < -177.f, "the vane takes the short way past north", angle);
                 for (int i = 0; i < 600; ++i) angle = d.vane(angle, {8, 0}, 1.f / 60.f);
