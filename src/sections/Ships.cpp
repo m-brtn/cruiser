@@ -255,6 +255,13 @@ void Ships::dress(std::string_view path, MaterialDesc& m, SurfaceId cloth) const
         m.waterLight = false;
         return;
     }
+    if (name == "Liner / Clear" && path.starts_with("ship-liner-searchlight-463-lod")) {
+        // The cover and lamp envelope are closed shells. Each interface contributes its own reflection.
+        m = gloss::clearGlass(m);
+        m.doubleSided = false;
+        m.clearCoatReflectance = .042f;
+        return;
+    }
     if (name == "Liner / Clear" && room && room->circuit == Circuit::Bridge) {
         m = gloss::clearGlass(m); // clear guard over the power key
         return;

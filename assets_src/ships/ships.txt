@@ -1,5 +1,6 @@
 # The ships of Great Bay. Written by tools/assets/import_ships.py, never by hand.
 # Metres and degrees in the frame of each ship: X to starboard, Y up from the mean water, Z aft, the origin amidships.
+relief 0.86 Liner / Beam enamel
 relief 0.73 Liner / Bower enamel
 relief 0.7 Liner / Canopy
 relief 0.75 Liner / Colours
@@ -952,6 +953,7 @@ part ship-liner-lagoon-1 spa - - 13 34 74 165 -0.37601 0 -1.021 0.37601 1.005 0.
 part ship-liner-baltic-3 spa - - 13 34 74 165 -0.37601 0 -1.021 0.37601 1.005 0.988  -5.63033 27.75 -9.95495 178.45869 0  10.20844 26.77 24.07592 -89.77662 0  13.19106 30 77.50186 90.25928 0  6.2498 30 93.19034 180.45448 0  11.1204 30 89.10629 178.96872 0
 part ship-liner-baltic-4 spa - - 13 34 74 165 -0.37601 0 -1.021 0.37601 1.005 0.988  10.23223 26.77 18.3975 -91.36813 0  -13.19164 30 63.42558 -88.3694 0
 part ship-liner-thrust-meters spa - - 5 14 31 64 -17.73332 27.9492 -87.5917 17.51946 27.9492 -83.18377  0 0 0 0 0
+part ship-liner-searchlight-463 spa - - 5 14 34 190 -0.28051 0 -0.3 0.28051 1.01569 0.31434  17.8 30.015 -83.373 0 0  -17.8 30.015 -83.373 0 0
 part ship-hesperine-hull-at-sea s - - 54 190 620 0 -20.42427 -10.05096 -17.4 20.42427 -6.12955 -14.5  0 0 0 0 0
 part ship-liner-rudder-starboard spa rudder-starboard - 12.3 43.1 140.7 70 5.47566 -7.10178 124.93 6.32434 -0.4 129.55  0 0 0 0 0
 part ship-liner-rudder-port spa rudder-port - 12.3 43.1 140.7 70 -6.32434 -7.10178 124.93 -5.47566 -0.4 129.55  0 0 0 0 0
@@ -1463,8 +1465,8 @@ lamp saloon spa - 5.76 30.987 -75.308 1 0.5972 0.26225 0.092 beam 0 -0.6 0.8 3 1
 lamp saloon spa - 9.85 30.987 -75.308 1 0.5972 0.26225 0.092 beam 0 -0.6 0.8 3 148
 lamp passage spa - -11.56 32.697 -57.966 1 0.70838 0.33716 0.101 beam 0 -1 0 39 145
 lamp passage spa - 11.56 32.697 -57.966 1 0.70838 0.33716 0.101 beam 0 -1 0 39 145
-lamp search spa - -17.8 30.779 -83.611 1 1 1 0.198 beam 0 -0.05 -0.999 2000 3
-lamp search spa - 17.8 30.779 -83.611 1 1 1 0.198 beam 0 -0.05 -0.999 2000 3
+lamp search spa - -17.8 30.792 -83.358 1 1 1 0.01 beam 0 -0.05 -0.999 2000 7.5
+lamp search spa - 17.8 30.792 -83.358 1 1 1 0.01 beam 0 -0.05 -0.999 2000 7.5
 lamp starboard spa - 16.384 21.62 -84.9 0.01096 0.88792 0.2384 0.15 round 56.25 112.5
 lamp stern spa - 0 15.7 133.162 0.93011 0.95597 0.94731 0.13 round -180 135
 lamp passage spa - -8.4 15.37 127.75 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130

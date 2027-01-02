@@ -530,6 +530,7 @@ def from_tables(pack, catalog):
             # Enclosed rooms carry their own irradiance. Open deck fittings can be instanced.
             separate = ([room] if room else []) + data.get("fields", []) + data.get("furniture", [])
             separate.extend(data.get("indicators", []))
+            separate.extend(data.get("equipment", []))
             for item in separate:
                 for member in item.get("members") or [item["member"]]:
                     both.remove(member)

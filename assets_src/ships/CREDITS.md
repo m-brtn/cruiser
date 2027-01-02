@@ -74,3 +74,9 @@ on each side use Saltwind's `bower-set` at all four levels. The original cast en
 `ship_liner_bower_a.jpg`, `ship_liner_bower_n.jpg` and `ship_liner_bower_mr.png`.
 The [notes on the anchor pockets](../../devlog/2027-01-02-liner.md#anchor-pockets-and-ground-tackle)
 list the reference photographs, drawings and estimated installation dimensions.
+
+The [searchlights](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Boats/Liner/Searchlight.blend)
+on the bridge wings share Saltwind's `searchlight-463` with its `halogen-gy16` capsule.
+The rolled-sleeve maps `ship_liner_beam_a.jpg`, `ship_liner_beam_n.jpg` and `ship_liner_beam_mr.png`
+are original work in Saltwind. The [model notes](../../devlog/2027-01-02-liner.md#bridge-searchlights)
+give the drawing and photograph references and the estimated dimensions.

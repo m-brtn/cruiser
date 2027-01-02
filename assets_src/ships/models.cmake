@@ -237,6 +237,10 @@ set(ship_models
     ships/ship-liner-thrust-meters-lod1.glb
     ships/ship-liner-thrust-meters-lod2.glb
     ships/ship-liner-thrust-meters-lod3.glb
+    ships/ship-liner-searchlight-463-lod0.glb
+    ships/ship-liner-searchlight-463-lod1.glb
+    ships/ship-liner-searchlight-463-lod2.glb
+    ships/ship-liner-searchlight-463-lod3.glb
     ships/ship-hesperine-hull-at-sea-lod0.glb
     ships/ship-hesperine-hull-at-sea-lod1.glb
     ships/ship-hesperine-hull-at-sea-lod2.glb
