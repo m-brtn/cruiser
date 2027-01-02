@@ -12087,7 +12087,9 @@ private:
         const auto& lod = mesh.lods.front();
         auto id = s.addMesh({vertices, std::span(mesh.indices).subspan(lod.firstIndex, lod.indexCount), "Cay shutter"});
         if (!id) return Error{id.error()};
-        const auto mat = s.addMaterial({.surface = c.cayProp, .blend = BlendMode::AlphaBlend,
+        // Most of the scene shows through the spinning blades. Give Quench their low mean opacity
+        // so the background keeps its own motion vectors. cayprop.hlsl computes the actual exposure.
+        const auto mat = s.addMaterial({.surface = c.cayProp, .baseColor = {1, 1, 1, .15f}, .blend = BlendMode::AlphaBlend,
                                         .doubleSided = true, .shadows = ShadowMode::None, .name = "Cay blades"});
         m_propellerExposure = s.addInstance({.mesh = *id, .material = mat, .visible = false, .castsShadows = false});
         return {};

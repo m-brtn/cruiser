@@ -64,4 +64,18 @@ wait .5
 expect lee == 1
 wait 2.5
 capture without.png
+
+# In a breeze the short chop used to repeat every 5.4 m across the sheltered water.
+# Look along the pier and down at several patches, including consecutive frames.
+set lee 1
+set sea breeze
+set time_of_day 8.25
+set drone -2244,3,-2751,356,-4.5,46
+wait 3
+expect lee < .15
+capture pier_ripples.png
+set drone -2228,7,-2707,149,-29,41
+wait .5
+capture ripples.png
+capture ripples_next.png
 quit
