@@ -1,4 +1,4 @@
-# The wheelhouse, the three balcony rows and the pool courts.
+# The wheelhouse, the balcony rows and the pool courts.
 section isles
 windows off
 set cruise port
@@ -23,6 +23,7 @@ until ships_waiting == 0 60
 expect ship_ship-hesperine_here == 1
 expect sun_shadows == 1
 expect indirect == 5
+expect traffic_fields == 6
 set drone -949.4890,28.70,-4960.2960,-34.0405,0.4775,41
 wait .16
 until bay_ready == 1 60
@@ -59,6 +60,18 @@ until bay_ready == 1 60
 until assets_loading == 0 60
 wait .36
 capture helm.png
+set drone -974.9416,28.55,-4986.4420,157.9595,-23.2801,38
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture desk.png
+set drone -982.9557,31.14,-5004.4599,148.1357,-1.0190,76.34
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture lounge.png
 set drone -1020.3162,23.75,-5022.2678,19.9321,-4.5399,52
 wait .16
 until bay_ready == 1 60
@@ -107,6 +120,30 @@ until bay_ready == 1 60
 until assets_loading == 0 60
 wait .36
 capture bar.png
+set drone -998.7038,29.20,-5040.3554,-143.6647,-2.3833,52
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture guests.png
+set drone -1001.7990,29.19,-5034.3509,-9.5729,-5.9721,33
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture drinks.png
+set drone -1000.4285,32.32,-5044.2251,-176.5508,-17.0692,48
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture canopy.png
+set drone -1013.4093,31.56,-5056.0536,-77.4111,-4.4220,68
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture coffee.png
 set drone -1010.3003,29.30,-5035.3093,106.6078,-31.7415,58
 wait .16
 until bay_ready == 1 60
@@ -137,6 +174,18 @@ until bay_ready == 1 60
 until assets_loading == 0 60
 wait .36
 capture terraces.png
+set drone -1061.9702,31.62,-5117.1736,74.9903,1.1625,56
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture sports.png
+set drone -1065.7728,31.64,-5113.7239,113.3695,0.5800,48.22
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture golf.png
 set time_of_day 17.1
 set drone -987.0857,27.20,-4971.8260,16.5902,6.7826,45
 wait .16
@@ -168,6 +217,12 @@ until bay_ready == 1 60
 until assets_loading == 0 60
 wait .36
 capture sun-overview.png
+set drone -998.7038,29.20,-5040.3554,-143.6647,-2.3833,52
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture sun-guests.png
 set time_of_day 22
 set drone -987.0857,27.20,-4971.8260,16.5902,6.7826,45
 wait .16
@@ -199,4 +254,115 @@ until bay_ready == 1 60
 until assets_loading == 0 60
 wait .36
 capture night-overview.png
+set drone -998.7038,29.20,-5040.3554,-143.6647,-2.3833,52
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture night-guests.png
+set drone -1009.9940,29.33,-5042.9235,117.2713,-1.8234,38
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture night-pool-lights.png
+set drone -1013.4093,31.56,-5056.0536,-77.4111,-4.4220,68
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture night-coffee.png
+set drone -982.9557,31.14,-5004.4599,148.1357,-1.0190,76.34
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture night-lounge.png
+
+# Port, anchor and sea. The mast responds to wind. The wipers wait for rain and the sea switch.
+set time_of_day 11.5
+set drone -994.1209,52.24,-5023.6262,11.8506,-9.0416,46
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture weather-stop.png
+expect ship_ship-hesperine_scanners == 0
+expect ship_ship-hesperine_cups == 0
+set wind_from 19
+set wind 7
+wait 2
+expect ship_ship-hesperine_cups > 1
+set ship_state ship-hesperine=anchor
+wait 2.45
+expect ship_ship-hesperine_scanners == 3
+set drone -989.7237,47.97,-5024.6754,-68.2668,-10.3281,48
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture anchor-scan.png
+set ship_state ship-hesperine=port
+wait 1.65
+expect ship_ship-hesperine_scanners == 0
+set sky storm
+set wind 5
+set swell 0
+set drone -966.9531,28.41,-4984.1832,-14.3867,-0.5255,46
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture standby.png
+expect ship_ship-hesperine_wipers == 0
+set ship_state ship-hesperine=sea
+until ship_ship-hesperine_wipers > 20 5
+capture blades.png
+wait .35
+capture stroke.png
+set sky clear
+wait 4
+expect ship_ship-hesperine_wipers == 0
+capture parked.png
+set wind 0
+set drone -970.5919,28.31,-4988.0925,156.4006,-47.2401,43
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture neutral.png
+set ship_turn ship-hesperine=16
+wait 1.06
+expect ship_ship-hesperine_bowpitch > 29.99
+expect ship_ship-hesperine_sternpitch < -29.99
+capture docking.png
+set ship_turn ship-hesperine=0
+
+# Use the sister to start at a dry berth with the four leaves fully open.
+set ships liner=ship-marisande
+wait .6
+until ships_waiting == 0 60
+expect ship_ship-marisande_here == 1
+expect ship_ship-hesperine_here == 0
+set drone -1009.9940,29.33,-5042.9235,117.2713,-1.8234,38
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture sister-bar.png
+set drone -1040.4331,45.55,-5057.2274,17.8426,-27.9403,37
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture roof-open.png
+expect ship_ship-marisande_roof == 1
+set ship_state ship-marisande=sea
+until ship_ship-marisande_roof <= 0.51 75
+expect ship_ship-marisande_roof > 0.47
+capture roof-half.png
+until ship_ship-marisande_roof == 0 75
+capture roof-closed.png
+expect indirect == 5
+expect sun_shadows == 1
 quit

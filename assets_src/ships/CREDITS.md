@@ -109,3 +109,9 @@ technical sheets, estimates and controls.
 The same pack supplies `pool-return` and `pool-outlet`, with the plate sharing the handrail finish.
 See the [editable fittings](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Boats/Liner/PoolFittings.blend)
 and [references](https://github.com/m-brtn/saltmarsh/blob/main/docs/port/upper-decks.md#inlets-and-outlets).
+
+[PoolBar.blend](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Boats/Liner/PoolBar.blend) places
+the Saltwind `pool-stool`, `downlight-95` and `floodlight-44` on both ships, with the taps,
+trays and bottles from the lounge and cups and sink fittings from the pantry. The `sea_glass`,
+`cobalt` and `awning` maps are original Saltwind materials. See the [deck photographs and technical sheets](../../devlog/2027-01-02-liner.md#bar-between-the-two-rows-of-seats)
+and the [furnishing catalogue](https://github.com/m-brtn/saltmarsh/blob/main/Library/packs/saltwind-furnishings/README.md#pool-bar).

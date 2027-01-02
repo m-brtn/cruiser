@@ -223,7 +223,7 @@ ShipPlan plan() {
             for (const auto& j : hull.joints)
                 if (j.way == ShipPlan::Joint::Way::Shaft && hull.display.shaft >= 0)
                     check(j.spin == hull.joints[std::size_t(hull.display.shaft)].spin, "the two shafts use one commanded speed");
-            check(hull.rooms.size() == 3, ship.id + ": the lounge, watch floor and pantry have independent light fields");
+            check(hull.rooms.size() == 4, ship.id + ": the lounge, watch floor, pantry and pool bar have independent light fields");
             std::set<std::string> maps;
             for (const auto& r : hull.rooms) {
                 check(r.daylight && !r.twin && r.low.x < 0 && r.high.x > 0 && maps.insert(r.field).second, "distinct daylight on both sides of each room");
@@ -232,7 +232,7 @@ ShipPlan plan() {
                 int n = 0;
                 for (const auto& l : hull.lamps)
                     if (l.circuit == r.circuit && l.throws() && glm::all(glm::greaterThanEqual(l.at, r.low)) && glm::all(glm::lessThanEqual(l.at, r.high))) ++n;
-                check(n == (r.model.empty() ? 77 : 5), "the room has only its own lamps", n);
+                check(n == (r.model.empty() ? 77 : r.model == "ship-liner-pool-bar" ? 38 : 5), "the room has only its own lamps", n);
             }
             int tables = 0, beds = 0, slings = 0, towels = 0;
             for (const auto& fixture : hull.parts) {
@@ -347,6 +347,38 @@ ShipPlan plan() {
                 }
             }
             check(returns.size() == 16 && drains.size() == 6, ship.id + " carries 16 returns and six bottom outlets");
+            // The stools share the deck plane. A light follows the tilt of its own beam or its yoke.
+            int stools = 0, seatsAtRail = 0, round = 0, sloped = 0, floods = 0;
+            for (const auto& fixture : hull.parts) {
+                if (fixture.model == "ship-liner-pool-stool") {
+                    for (const auto& p : fixture.places) {
+                        ++stools;
+                        const float s = p.at.z + 135;
+                        if (s > 107) ++seatsAtRail;
+                        const float row = s > 107 ? 107.47f - .0021f * p.at.x * p.at.x : 105.668f;
+                        check(p.at.y == 27.75f && p.pitch == 0 && std::abs(s - row) < .00004f, "bar stools follow the two counters");
+                    }
+                    continue;
+                }
+                const bool flood = fixture.model == "ship-liner-floodlight-44";
+                if (!flood && fixture.model != "ship-liner-downlight-95") continue;
+                for (const auto& p : fixture.places) {
+                    const glm::mat3 frame(p.pose());
+                    const glm::vec3 aim = frame * (flood ? glm::vec3(0, -.529919f, .848048f) : glm::vec3(0, -1, 0));
+                    const glm::vec3 lens = p.at + (flood ? glm::vec3(frame[2]) * .161f + aim * .054f : aim * .0048f);
+                    check(std::ranges::count_if(hull.lamps, [&](const auto& l) {
+                        return l.circuit == (flood ? Deck : Saloon) && l.throws() && l.joint == -1 &&
+                               glm::distance(l.at, lens) < .0009f && glm::distance(l.aim, aim) < .001f;
+                    }) == 1, "one beam centred on the fitted lens");
+                    if (flood) {
+                        ++floods;
+                    } else {
+                        ++round;
+                        if (p.pitch != 0) ++sloped;
+                    }
+                }
+            }
+            check(stools == 18 && seatsAtRail == 10 && round == 38 && sloped == 13 && floods == 2, "bar places and lighting on both liners");
             int bulbs = 0;
             for (const auto& lamp : hull.lamps) {
                 if (!lamp.glowOnly) continue;

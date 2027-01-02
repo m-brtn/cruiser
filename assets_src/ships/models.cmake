@@ -145,6 +145,10 @@ set(ship_models
     ships/ship-liner-pantry-lod1.glb
     ships/ship-liner-pantry-lod2.glb
     ships/ship-liner-pantry-lod3.glb
+    ships/ship-liner-pool-bar-lod0.glb
+    ships/ship-liner-pool-bar-lod1.glb
+    ships/ship-liner-pool-bar-lod2.glb
+    ships/ship-liner-pool-bar-lod3.glb
     ships/ship-liner-dining-lod0.glb
     ships/ship-liner-dining-lod1.glb
     ships/ship-liner-dining-lod2.glb
@@ -277,6 +281,18 @@ set(ship_models
     ships/ship-liner-pool-outlet-lod1.glb
     ships/ship-liner-pool-outlet-lod2.glb
     ships/ship-liner-pool-outlet-lod3.glb
+    ships/ship-liner-pool-stool-lod0.glb
+    ships/ship-liner-pool-stool-lod1.glb
+    ships/ship-liner-pool-stool-lod2.glb
+    ships/ship-liner-pool-stool-lod3.glb
+    ships/ship-liner-downlight-95-lod0.glb
+    ships/ship-liner-downlight-95-lod1.glb
+    ships/ship-liner-downlight-95-lod2.glb
+    ships/ship-liner-downlight-95-lod3.glb
+    ships/ship-liner-floodlight-44-lod0.glb
+    ships/ship-liner-floodlight-44-lod1.glb
+    ships/ship-liner-floodlight-44-lod2.glb
+    ships/ship-liner-floodlight-44-lod3.glb
     ships/ship-liner-searchlight-463-lod0.glb
     ships/ship-liner-searchlight-463-lod1.glb
     ships/ship-liner-searchlight-463-lod2.glb

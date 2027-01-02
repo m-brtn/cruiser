@@ -21,8 +21,8 @@ until assets_loading == 0 60
 until bay_ready == 1 60
 expect fleet_route == 0
 expect yard_boats == 9
-# Ferry and catamaran, plus the lounge, watch floor and pantry of the two sisters.
-expect traffic_fields == 5
+# Ferry and catamaran, plus the lounge, watch floor, pantry and pool bar of the two sisters.
+expect traffic_fields == 6
 expect traffic_ferry_lod == 3
 expect traffic_cat_lod == 3
 expect traffic_anchors == 0
