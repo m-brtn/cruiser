@@ -68,3 +68,9 @@ order band and fixed index share the backlit control print. The source of
 the original labels and readouts is [port_more_liner_maps.py](https://github.com/m-brtn/saltmarsh/blob/main/Library/port_more_liner_maps.py).
 The [working notes](../../devlog/2027-01-02-liner.md#navigation-and-manoeuvring-desks)
 give the drawing and photograph references and the limits of the simulation.
+
+The [anchor and four chain links](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Boats/Liner/Bower.blend)
+on each side use Saltwind's `bower-set` at all four levels. The original cast enamel maps are
+`ship_liner_bower_a.jpg`, `ship_liner_bower_n.jpg` and `ship_liner_bower_mr.png`.
+The [notes on the anchor pockets](../../devlog/2027-01-02-liner.md#anchor-pockets-and-ground-tackle)
+list the reference photographs, drawings and estimated installation dimensions.

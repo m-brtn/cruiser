@@ -1,5 +1,6 @@
 # The ships of Great Bay. Written by tools/assets/import_ships.py, never by hand.
 # Metres and degrees in the frame of each ship: X to starboard, Y up from the mean water, Z aft, the origin amidships.
+relief 0.73 Liner / Bower enamel
 relief 0.7 Liner / Canopy
 relief 0.75 Liner / Colours
 relief 0.44 Liner / Control case
