@@ -205,9 +205,18 @@ bool Ships::finish(std::string_view path, MaterialDesc& m, SurfaceId cloth) cons
 void Ships::dress(std::string_view path, MaterialDesc& m, SurfaceId cloth) const {
     const auto found = m_hullOf.find(path.substr(0, path.rfind("-lod")));
     const std::string_view name = m.name;
+    const auto* room = found != m_hullOf.end() && m_plan.hulls[found->second].room ? &*m_plan.hulls[found->second].room : nullptr;
+    auto lightRoom = [&] {
+        m.waterLight = false;
+        m.textures[3] = m_families[found->second].field->texture();
+        m.params[0].z = room->daylight;
+        m.params[1] = glm::vec4(room->low, room->twin);
+        m.params[2] = glm::vec4(room->high, 0);
+    };
     if (name == "Ships / Lens") {
         m.surface = m_surface;
         m.params[0].x = LensKind;
+        if (room && room->daylight) lightRoom(); // daylight on the opal glass of an unlit lamp
         return;
     }
     if (name.ends_with("Flag") || name.ends_with("Bunting")) {
@@ -240,18 +249,14 @@ void Ships::dress(std::string_view path, MaterialDesc& m, SurfaceId cloth) const
     // Saltwind's bay-glass texture uses alpha 0.4 for clear laminate and 1 for the ceramic border.
     if (name.ends_with("Glazing")) m.paneOpacity = .4f;
     if (name.ends_with("Seat shell")) m.waterLight = false;
-    if (found == m_hullOf.end() || !m_plan.hulls[found->second].room) return;
+    if (!room) return;
     // Only opaque surfaces receive the light of the saloon. The glazing keeps its own reflection and transmission, also of the view out on
     // the far side.
-    const auto& room = *m_plan.hulls[found->second].room;
-    const bool enamel = name.ends_with("/ Enamel") && !room.twin; // the ceiling of a catamaran
+    const bool enamel = name.ends_with("/ Enamel") && !room->twin; // the ceiling of a catamaran
     if (enamel || name.starts_with("Liner / Saloon ") || name.ends_with("Dry cabin") || name.ends_with("Painted plate") || name.ends_with("Nonslip deck") || name.ends_with("Working decks")) {
         m.surface = m_surface;
-        m.waterLight = false;
-        m.textures[3] = m_families[found->second].field->texture();
-        m.params[0] = {SaloonKind, enamel, room.daylight, 0};
-        m.params[1] = glm::vec4(room.low, room.twin);
-        m.params[2] = glm::vec4(room.high, 0);
+        m.params[0] = {SaloonKind, enamel, 0, 0};
+        lightRoom();
     }
 }
 
@@ -834,7 +839,12 @@ void Ships::light(Scene& scene, const View& view) {
                 target = 1.f - glm::smoothstep(.65f * light->reach, light->reach, distance);
                 // As the lamps on shore are ranked (Site::light): broad pools before small ones, and little for what lies behind the eye.
                 const float front = glm::smoothstep(0.f, std::max(1.f, .5f * distance), glm::dot(delta, forward) + light->range);
-                const float size = light->reach / std::max(1.f, distance);
+                // On a flight of stairs the tread is close enough to resolve even when a row of
+                // saloon lights behind the bulkhead fills the budget. Raise its rank within one flight.
+                // Keep the 1.4 m beam, the 20 m cutoff and the same number of live lights.
+                const float rank = lamp.circuit == Circuit::Step ? glm::mix(100.f, light->reach, glm::smoothstep(6.f, 12.f, distance))
+                                                                : light->reach;
+                const float size = rank / std::max(1.f, distance);
                 weight = target * glm::mix(.02f, 1.f, front) * std::sqrt(std::sqrt(light->intensity)) * size * size;
             }
             if (weight > 0) {
@@ -1078,6 +1088,12 @@ std::optional<double> Ships::value(std::string_view name) const {
     if (what == "here") return ship->present;
     if (what == "lod") return ship->afar >= 0 ? 4 + ship->wholes[std::size_t(ship->afar)].lod : ship->lod();
     if (what == "parts") return double(std::ranges::count_if(ship->members, [](const Member& m) { return m.lod >= 0; }));
+    if (what == "steplights") {
+        int active = 0;
+        for (std::size_t k = 0; k < ship->slots.size(); ++k)
+            if (ship->slots[k] >= 0 && ship->hull->lamps[k].circuit == Circuit::Step) ++active;
+        return active;
+    }
     if (what == "roof") {
         for (const auto& j : ship->hull->joints)
             if (j.way == ShipPlan::Joint::Way::Cover) return ship->roof.opening(j.cover.ramp);

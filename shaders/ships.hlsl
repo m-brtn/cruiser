@@ -252,6 +252,11 @@ QuenchSurface shipSurface(QuenchSurfaceInput i) {
         // A lamp over a step or along a passage is a weak one, and everybody stands next to it.
         const float glow = circuit == SHIP_STEP ? 2.4 : circuit == SHIP_PASSAGE ? 6. : 11.;
         s.emissive = glow * lit * hue * (side ? float3(.32, .32, .10) : float3(1., 1., 1.));
+#if !QUENCH_SURFACE_HIT
+        // Keep the diffuse term recovered from the room field on unlit opal glass.
+        if (circuit == SHIP_SALOON && lit == 0. && quenchMaterial.params[0].z > .5)
+            roomMirror = saloonLight(i, s);
+#endif
     } else if (kind == 3.) {
         // What shines on her at night, painted into a map: rows of windows, a promenade under its lamps.
         s.emissive *= shipBurns(i.custom.w, uint(quenchMaterial.params[0].y)) ? quenchMaterial.params[0].z : 0.;
