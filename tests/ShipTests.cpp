@@ -4,6 +4,7 @@
 #include "ShipMotion.h"
 #include "ShipPlan.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <format>
@@ -58,6 +59,28 @@ ShipPlan plan() {
             using namespace demo::shiplamps;
             check(hull.room && hull.room->daylight && !hull.room->twin && hull.room->low.x < 0 && hull.room->high.x > 0,
                   ship.id + ": one open lounge shares the sky through all her windows");
+            int tables = 0, beds = 0, slings = 0, towels = 0;
+            for (const auto& fixture : hull.parts) {
+                const auto n = int(fixture.places.size());
+                if (fixture.model == "ship-liner-dining") tables += n;
+                if (fixture.model.starts_with("ship-liner-frame-")) beds += n;
+                const bool cloth = fixture.model.starts_with("ship-liner-sling-");
+                const bool towel = fixture.model.starts_with("ship-liner-baltic-") || fixture.model.starts_with("ship-liner-lagoon-");
+                if (!cloth && !towel) continue;
+                if (cloth) slings += n;
+                if (towel) towels += n;
+                check((fixture.tint == glm::vec3(1)) == towel, "only the seat cloth takes the tint");
+                const auto frame = std::ranges::find(hull.parts, "ship-liner-frame-" + fixture.model.substr(fixture.model.rfind('-') + 1), &ShipPlan::Part::model);
+                if (frame == hull.parts.end()) {
+                    check(false, ship.id + ": cloth without a sun bed");
+                    continue;
+                }
+                check(fixture.levels == frame->levels && fixture.reach == frame->reach && fixture.low == frame->low && fixture.high == frame->high,
+                      "the cloth and frame change detail together");
+                for (const auto& p : fixture.places)
+                    check(std::ranges::count_if(frame->places, [&](const auto& q) { return p.pose() == q.pose(); }) == 1, "each piece has exactly one support");
+            }
+            check(tables == 46 && beds == 244 && slings == beds && towels == 26, ship.id + ": all the chairs, sun beds and linen are aboard");
             int bulbs = 0;
             for (const auto& lamp : hull.lamps) {
                 if (!lamp.glowOnly) continue;

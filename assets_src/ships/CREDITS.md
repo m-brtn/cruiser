@@ -34,9 +34,17 @@ into one finish and writes their circuits and sectors into the texture coordinat
 
 The [saloon light fields](../../tools/assets/traffic_irradiance.py) in
 `materials/marine/traffic-*.png` store lighting calculated from the level-zero exports of
-Sound Runner and Daybreak. All sisters and all levels use them. The game tints the underside
+Sound Runner, Daybreak and Hesperine. Their sisters use the same fields at every level. The game tints the underside
 of Daybreak's roof over the passenger seats light grey. Her exterior keeps its original enamel.
 
 Hesperine and Marisande share the [Saltwind boat deck](https://github.com/m-brtn/saltmarsh/blob/main/docs/port/boat-deck.md).
 The hulls, telescopic davits, railings, colour and normal maps of the hoods and the print sheet
 are original Saltwind assets. The lifeboat numbers are set in Arial Bold.
+
+The [upper decks](https://github.com/m-brtn/saltmarsh/blob/main/docs/port/upper-decks.md) include
+the bridge, balcony fittings, lounge, roof, masts, pool courts, games and terraced dining areas.
+Saltwind made the four levels, moving parts, surface maps, names, instruments, textiles and lights.
+The [Blender sources](https://github.com/m-brtn/saltmarsh/tree/main/Detail/Boats/Liner) include
+the pool house and terrace, chairs, tables, six sun bed positions and both striped towels.
+Hesperine uses Optima Bold and Marisande Cochin Bold on the funnels. Reference drawings and
+photographs are linked from the notes. None are used as model textures.

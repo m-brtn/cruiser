@@ -61,6 +61,7 @@ public:
     struct Member {
         struct Cut {
             std::string model;
+            glm::vec3 tint{1};
             quench::render::ModelInstanceId shown{}, next{};
         };
         std::vector<Cut> cuts;
@@ -68,7 +69,6 @@ public:
         glm::vec3 middle{0}, half{0}; // of its box, in the frame of the ship
         std::array<float, 3> levels{};
         float reach = 0;
-        glm::vec3 tint{1};
         int joint = -1, number = 0, lod = -1, loading = -1;
         std::uint8_t when = 7;
         bool flag = false, beyondHull = false; // a member that stays over a far hull

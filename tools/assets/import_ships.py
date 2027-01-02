@@ -519,12 +519,26 @@ def from_tables(pack, catalog):
             # an irradiance field that the other pieces on the open decks do not use.
             furniture = ([room] if room else []) + data.get("furniture", [])
             for item in furniture:
-                both.remove(item["member"])
+                for member in item.get("members") or [item["member"]]:
+                    both.remove(member)
             cuts = sections(pack, both) if length > 200 else {"": both}
             for word, members in cuts.items():
                 parts.append(dict(model=f"{key}-{word}" if word else key, members=members, lights={} if parts else light(sea, 0), **near))
             for item in furniture:
-                parts.append(dict(model="ship-" + item["member"], members=[item["member"]], reach=item["reach"], levels=item["levels"]))
+                if "pieces" not in item:
+                    parts.append(dict(model="ship-" + item["member"], members=[item["member"]], reach=item["reach"], levels=item["levels"]))
+                    continue
+                # Saltwind gives both the whole deck and the corresponding meshes in their own frames.
+                # A row contains a pose and optionally an RGB tint that belongs to this part alone.
+                for member, rows in item["pieces"].items():
+                    groups = {}
+                    for row in rows:
+                        if len(row) not in (5, 8):
+                            raise ValueError(f"{member} needs a pose in metres and degrees and an optional tint")
+                        groups.setdefault(tuple(row[5:]), []).append(row[:5])
+                    for colour, places in groups.items():
+                        parts.append(dict(model="ship-" + member, members=[member], reach=item["reach"], levels=item["levels"],
+                                          places=places, bounds=item.get("bounds"), tint=colour or None))
             for end, e, other in (("sea", sea, port), ("port", port, sea)):
                 groups = {}
                 for m in e["members"]:

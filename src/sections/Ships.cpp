@@ -109,17 +109,17 @@ Result<void> Ships::load(Scene& scene, SceneAssets& assets, SurfaceId surface) {
                     const auto local = place.pose();
                     const auto middle = glm::vec3(local * glm::vec4(.5f * (part.low + part.high), 1)), size = .5f * (part.high - part.low);
                     const glm::vec3 half = glm::abs(glm::vec3(local[0])) * size.x + glm::abs(glm::vec3(local[1])) * size.y + glm::abs(glm::vec3(local[2])) * size.z;
-                    // The paint of a sister belongs to the hull that it lies on.
+                    // Keep fitted layers on one level, from the paint on a hull down to the cloth on a chair.
                     const auto twin = std::ranges::find_if(ship.members, [&](const Member& m) {
                         return m.joint == part.joint && m.when == part.when && m.levels == part.levels && m.reach == part.reach && m.middle == middle && m.half == half &&
                                m.local == local;
                     });
-                    if (twin != ship.members.end() && parts == &row.parts) {
-                        twin->cuts.push_back({.model = part.model});
+                    if (twin != ship.members.end() && !twin->flag && !part.model.ends_with("-flag")) {
+                        twin->cuts.push_back({.model = part.model, .tint = part.tint});
                         continue;
                     }
-                    ship.members.push_back({.cuts = {{.model = part.model}}, .local = local, .middle = middle, .half = half, .levels = part.levels,
-                                            .reach = part.reach, .tint = part.tint, .joint = part.joint, .number = number++, .when = part.when,
+                    ship.members.push_back({.cuts = {{.model = part.model, .tint = part.tint}}, .local = local, .middle = middle, .half = half, .levels = part.levels,
+                                            .reach = part.reach, .joint = part.joint, .number = number++, .when = part.when,
                                             .flag = part.model.ends_with("-flag"),
                                             .beyondHull = part.joint >= 0 && ship.hull->joints[std::size_t(part.joint)].beyondHull()});
                 }
@@ -663,7 +663,7 @@ bool Ships::pick(SceneAssets& assets, const Ship& ship, Member& m, float distanc
         if (m.lod >= 0) assets.removeModel(cut.shown);
         cut.shown = std::exchange(cut.next, {});
         assets.setTransform(cut.shown, pose(), true);
-        assets.setInstanceColor(cut.shown, glm::vec4(m.tint, 1), {0, m.number, 0, float(ship.burning)});
+        assets.setInstanceColor(cut.shown, glm::vec4(cut.tint, 1), {0, m.number, 0, float(ship.burning)});
         assets.setVisible(cut.shown, visible);
     }
     m.lod = want;
@@ -708,7 +708,7 @@ void Ships::stream(SceneAssets& assets, Ship& ship, const View& view, bool switc
     };
     const auto colour = [&](const Member& m) {
         if (m.lod < 0) return;
-        for (const auto& cut : m.cuts) assets.setInstanceColor(cut.shown, glm::vec4(m.tint, 1), {0, m.number, 0, float(ship.burning)});
+        for (const auto& cut : m.cuts) assets.setInstanceColor(cut.shown, glm::vec4(cut.tint, 1), {0, m.number, 0, float(ship.burning)});
     };
     const auto reveal = [&](const Member& m) {
         if (m.lod >= 0)
