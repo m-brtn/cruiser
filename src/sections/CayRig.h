@@ -7,7 +7,7 @@
 #include <string_view>
 
 namespace demo {
-// The cooker merges primitives by material. Single-weight joints preserve the original hinges.
+// The cooker merges primitives by material. The wing and aileron share a bend over the original hinges.
 struct CayRig {
     using M = glm::mat4;
     using V = glm::vec3;
@@ -56,7 +56,12 @@ struct CayRig {
         fuelRight,
         oilTemperature,
         oilPressure,
-        count
+        wingRoot,
+        wingMiddle,
+        wingOuter = wingMiddle + 2,
+        aileronMiddle = wingOuter + 2,
+        aileronOuter = aileronMiddle + 2,
+        count = aileronOuter + 2
     };
     static constexpr std::array<std::string_view, count> names{"Aileron_L",
                                                                "Aileron_R",
@@ -105,8 +110,17 @@ struct CayRig {
                                                                "Hand_left",
                                                                "Hand_right",
                                                                "Hand_oil_temperature",
-                                                               "Hand_oil_pressure"};
-    static constexpr bool panel(int joint) { return joint >= compass; }
+                                                               "Hand_oil_pressure",
+                                                               "Wing_root",
+                                                               "Wing_middle_L",
+                                                               "Wing_middle_R",
+                                                               "Wing_outer_L",
+                                                               "Wing_outer_R",
+                                                               "Aileron_middle_L",
+                                                               "Aileron_middle_R",
+                                                               "Aileron_outer_L",
+                                                               "Aileron_outer_R"};
+    static constexpr bool panel(int joint) { return joint >= compass && joint < wingRoot; }
     // Travel of the controls in the cabin. The rudder lever's swing and the mixture's pull are estimates.
     static constexpr float wheelDegrees = 62.f, wheelTravel = .055f, throttleTravel = .072f, mixtureTravel = .058f,
                            flapNotch = .0105f, pedalDegrees = 12.f, leverDegrees = 46.f;
@@ -187,14 +201,23 @@ struct CayRig {
             d.airspeed, .36f * d.altitude, .036f * d.altitude, d.climb,      d.tachometer, d.bearing,
             d.hour,     d.minute,          d.second,           d.suction,    d.ammeter,    d.carburettor,
             d.left,     d.right,           d.oilTemperature,   d.oilPressure};
-        static_assert(airspeed + int(std::size(hands)) == count);
+        static_assert(airspeed + int(std::size(hands)) == wingRoot);
         for (int i = 0; i < int(std::size(hands)); ++i) palette[airspeed + i] = rotation(hands[i], z);
         // The pilot views the aft side of the card. The stationary
         // index reads the same course as the directional gyro.
         palette[compass] = rotation(f.heading(), {0, 1, 0});
-        for (int i = 0; i < count; ++i) {
+        for (int i = 0; i < wingRoot; ++i) {
             const M& inverse = skin.inverseBindMatrices[i];
             palette[i] = glm::translate(M(1), -V(inverse[3])) * palette[i] * inverse;
+        }
+        // The wing matrices already act in the bind frame. Turn each aileron about its
+        // swept hinge first, then carry it with the same weights as the adjoining skin.
+        palette[wingRoot] = M(1);
+        for (int i = 0; i < 2; ++i) {
+            palette[wingMiddle + i] = f.wings.middle(i);
+            palette[wingOuter + i] = f.wings.outer(i);
+            palette[aileronMiddle + i] = palette[wingMiddle + i] * palette[aileron + i];
+            palette[aileronOuter + i] = palette[wingOuter + i] * palette[aileron + i];
         }
         return true;
     }

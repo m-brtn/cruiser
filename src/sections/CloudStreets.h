@@ -76,14 +76,14 @@ inline float shape(glm::vec3 uvw) {
     return (remapped(remapped(sum / all * .5f + .5f, coarse - 1.f), eaten - 1.f) - .780f) / .053f;
 }
 
-// The share of a closed cover that the streets leave over a place, 0 to 1. air: the place without the way the air has
+// The cover that the streets leave over a place, 0 to 1. air: the place without the way the air has
 // come (Weather::airOffset), wind: its direction.
-inline float cover(glm::vec2 air, glm::vec2 wind) {
+inline float cover(glm::vec2 air, glm::vec2 wind, float coverage = 1.f) {
     air -= wind * (glm::dot(air, wind) * .24f);
     auto uv = glm::vec3(air * .000035f, .51f);
     uv -= glm::floor(uv);
     const float bank = 1.f / (1.f + std::exp(-1.7f * std::clamp(shape(uv), -3.5f, 3.5f)));
-    return std::min(glm::smoothstep(.18f, .68f, bank) * 1.63f, 1.f);
+    return std::min(coverage * glm::smoothstep(.18f, .68f, bank) * 1.63f, std::max(coverage, .8f));
 }
 
 } // namespace demo::cloudstreets

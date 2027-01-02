@@ -106,6 +106,9 @@ of new and updated models and how to check it in the game.
 
   [Presets](src/sections/CruiserMenu.h) · [Water levels in Quench](https://github.com/m-brtn/Quench/blob/main/docs/water.md#quality-levels-and-fallbacks)
 
+- [x] **Cay 172 in rough air.** The wings flex under load, cloud gusts rock the plane and thin
+  [wingtip trails](scenarios/isles_cay_wings.txt) form in damp air or a firm pull in clear air.
+
 ### Boat materials and bump mapping
 
 For every new or refined boat below, check the
@@ -722,7 +725,7 @@ change unnoticed from the water, from the car and from the plane.
 | --- | --- | --- |
 | Free cruise | [Fleet and instruments](README.md#harbour-fleet) · [HUD](README.md#free-cruise-hud) · [Raising the outboards](README.md#raise-the-outboards) · [Sails and water jets](README.md#jet-propulsion-and-sailing) · [Sound](README.md#listen-to-the-fleet) | [Fleet](scenarios/water_fleet.txt) · [HUD](scenarios/water_hud_navigation.txt) · [Sound](scenarios/water_audio.txt) |
 | Strategy and Drive | [Commanding the fleet](README.md#open-sea-strategy) · [Navigation](README.md#boat-navigation) | [Routes](scenarios/strategy_route.txt) · [Manual control](scenarios/strategy_drive.txt) |
-| Fly | [Flying the Cay 172](README.md#fly-the-cay-172) · [Model](assets_src/aircraft/CREDITS.md) | [Flight](scenarios/strategy_fly.txt) · [Cabin](scenarios/cay172_cabin.txt) |
+| Fly | [Flying the Cay 172](README.md#fly-the-cay-172) · [Model](assets_src/aircraft/CREDITS.md) | [Flight](scenarios/strategy_fly.txt) · [Cabin](scenarios/cay172_cabin.txt) · [Wings and clouds](scenarios/isles_cay_wings.txt) |
 | Fastback GT | [Driving the car](README.md#drive-the-fastback-gt) · [Model](assets_src/vehicles/CREDITS.md) | [Drive](scenarios/water_fastback.txt) |
 | Rescue missions | [Last Light](README.md#last-light) · [Lifeline](README.md#lifeline) | [Last Light](tests/LastLightTests.cpp) · [Lifeline](tests/LifelineTests.cpp) |
 | Water and weather | [Reflections and graphics](README.md#views-and-graphics) · [Foam and spray](devlog/2026-12-23.md#the-spray-at-the-bow) · [Clouds](AGENTS.md#clouds-and-weather) · [Passing showers](README.md#passing-showers) | [View from the air](scenarios/water_aerial.txt) · [Weather](scenarios/strategy_weather.txt) · [Clouds](scenarios/isles_clouds.txt) · [Showers](scenarios/isles_showers.txt) |

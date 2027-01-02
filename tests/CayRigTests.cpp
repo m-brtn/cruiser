@@ -110,14 +110,24 @@ bool verify(const std::filesystem::path& path, bool far) {
     const auto bind = [&](int j) { return -V(skin.inverseBindMatrices[j][3]); };
     const auto moved = [&](int j, V p) { return V(rig.palette[j] * glm::vec4(p, 1.f)); };
 
-    // The cooker merges by material. Every original rigid part still
-    // needs live vertices and the authored single weight at every cut.
+    // Load the wings in opposite directions and deflect both ailerons. Compare the
+    // cooked weights with the bend used for the lights and the water contacts.
+    CayFlight loaded;
+    loaded.wings.tip[0] = .12f;
+    loaded.wings.tip[1] = -.12f;
+    loaded.aileron = 1.f;
+    Rig bent;
+    if (!bent.animate(loaded, d, skin)) return false;
     std::array<std::vector<V>, Rig::count> vertices;
     for (const auto& mesh : model->meshes) {
         // Every vertex of every published cut must fit the fully lit
         // interior even with the sample shifted towards a wingtip.
         const V halfExtent = (V(8, 4, 8) - V(1.f + .3f)) * Rig::exteriorProbeSpacing;
         for (const auto& v : mesh.vertices) {
+            if (mesh.skin < 0 && std::abs(v.position.x) > CayWings::root) {
+                std::cerr << "Unbound wing fitting at " << v.position.x << '\n';
+                return false;
+            }
             const auto offset = glm::abs(v.position - V(0, CayFlight::cg, 0));
             if (!glm::all(glm::lessThan(offset, halfExtent))) {
                 std::cerr << "Outside probe coverage at " << v.position.x << ", " << v.position.y << ", "
@@ -129,9 +139,34 @@ bool verify(const std::filesystem::path& path, bool far) {
         if (mesh.skin != 0 || mesh.skinning.size() != mesh.vertices.size()) return false;
         for (size_t i = 0; i < mesh.vertices.size(); ++i) {
             const auto& w = mesh.skinning[i];
-            if (w.joints[0] >= Rig::count || w.weights[0] != 65535 || w.weights[1] || w.weights[2] || w.weights[3])
+            const V p = mesh.vertices[i].position;
+            const int side = p.x < 0;
+            const bool aileron = w.joints[0] == Rig::aileron + side;
+            if (std::abs(p.x) <= CayWings::root) {
+                // Every rigid part keeps its single weight, including the inboard wing.
+                if (w.joints[0] > Rig::wingRoot || w.weights[0] != 65535 ||
+                    w.weights[1] || w.weights[2] || w.weights[3])
+                    return false;
+                vertices[w.joints[0]].push_back(p);
+                continue;
+            }
+            if ((!aileron && w.joints[0] != Rig::wingRoot) ||
+                w.joints[1] != (aileron ? Rig::aileronMiddle : Rig::wingMiddle) + side ||
+                w.joints[2] != (aileron ? Rig::aileronOuter : Rig::wingOuter) + side ||
+                w.weights[0] + w.weights[1] + w.weights[2] != 65535 || w.weights[3])
                 return false;
-            vertices[w.joints[0]].push_back(mesh.vertices[i].position);
+            V actual(0.f);
+            for (int k = 0; k < 3; ++k) {
+                if (!w.weights[k]) continue;
+                vertices[w.joints[k]].push_back(p);
+                actual += V(bent.palette[w.joints[k]] * glm::vec4(p, 1)) * (w.weights[k] / 65535.f);
+            }
+            const auto hinge = aileron ? bent.palette[Rig::aileron + side] : Rig::M(1);
+            const V expected = V(loaded.wings.transform(p.x) * hinge * glm::vec4(p, 1));
+            if (!close(actual, expected)) {
+                std::cerr << "Wing skin off by " << glm::distance(actual, expected) << " m at " << p.x << '\n';
+                return false;
+            }
         }
     }
     for (int j = 0; j < Rig::count; ++j) {

@@ -397,6 +397,21 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   and quick repeats at each helm, from chase and at a distance. Compare Gale 38's two helms, a wooded shore,
   the side of the anchored ferry and the open sea. `--audio-capture` records a run without playing it.
 
+## Cay 172 wings and turbulence
+
+- Keep all four Saltwind exports on the same 57 joints. After a refresh, run
+  `python3 -B tools/assets/rig_cay.py` and `python3 -B tools/assets/cay_glass.py --check`.
+  Match the span and fittings in `rig_cay.py` to `CayWings.h`. Keep the lift struts and flaps fixed
+  as the wing bends. Rotate each aileron on its own hinge before bending it with the skin.
+  Fit the lights, water contact points and vapour to the loaded wing.
+- After changes to Quench's clouds compare `FlightCloud.h` with `cloudFoot`, `cloudStood` and `heapsAt`.
+  Check clear gaps between moving clouds, shower towers and the top of a closed deck. Gusts affect
+  the flight model. The pilot feels that same motion through the seat.
+- Keep condensation in two thin ribbons at the wingtips. A firm pull can leave them in clear air.
+  Check both sides in a roll, their fade after unloading, pause and reset. Leave the exhaust clear.
+  Run `cay_float_rig`, `cay_flight_physics`, `flight_cloud`, `isles_cay_wings`, `water_skim`,
+  `water_cabin` and `strategy_cay_lod`. Inspect the aircraft from behind, abeam and from the cockpit.
+
 ## Onboard cameras
 
 - Each helm has two onboard views in Free cruise. From chase, V cycles

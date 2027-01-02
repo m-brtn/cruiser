@@ -972,6 +972,11 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_link_libraries(cay_flight_tests PRIVATE quench_glm)
     add_test(NAME cay_flight_physics COMMAND cay_flight_tests)
 
+    add_executable(flight_cloud_tests tests/FlightCloudTests.cpp)
+    target_include_directories(flight_cloud_tests PRIVATE src/sections)
+    target_link_libraries(flight_cloud_tests PRIVATE quench_weather quench_glm)
+    add_test(NAME flight_cloud COMMAND flight_cloud_tests)
+
     add_executable(cay_rig_tests tests/CayRigTests.cpp)
     target_include_directories(cay_rig_tests PRIVATE src/sections)
     target_link_libraries(cay_rig_tests PRIVATE quench_render quench_physics)
@@ -1057,7 +1062,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
                  isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
                  isles_yard_works isles_yard_horizon isles_yard_chart isles_yard_hall isles_yard_fuel
                  isles_daybreak isles_yard_shadows isles_yard_apron isles_yard_bed isles_water_map isles_clouds isles_showers isles_cay_rain
-                 isles_yard_rain isles_wood_motion isles_gulls isles_gull_weather isles_left_at_anchor ${harbour_views})
+                 isles_cay_wings isles_yard_rain isles_wood_motion isles_gulls isles_gull_weather isles_left_at_anchor ${harbour_views})
         set(yard_window --frame-size 960x540)
         if(view STREQUAL isles_yard_touch)
             set(yard_window --mobile --window 844x390)

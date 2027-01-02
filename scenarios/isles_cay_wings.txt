@@ -1,0 +1,96 @@
+# Both wings take load in clear air. In cloud, the aircraft itself is buffeted.
+section isles
+windows off
+set helm_hud 0
+until assets_loading == 0 60
+set cruise cay172
+set time_of_day 14
+set sky clear
+until plane_ready == 1 30
+until bay_ready == 1 60
+expect plane_wing_left == 0
+expect plane_wing_right == 0
+expect plane_vapour == 0
+
+# Pull up in clear air and watch both tip vortices form outside cloud.
+set plane_at -700,-600,320,0,52
+camera 0 4 12
+wait .4
+expect plane_gust == 0
+expect plane_wing_left > .035
+expect plane_wing_left < .06
+capture cruise.png
+down Down
+wait .65
+expect plane_load > 2
+expect plane_wing_left > .07
+expect plane_wing_right > .07
+expect plane_vortices == 2
+expect plane_vapour > 100
+capture pull.png
+up Down
+camera 122 22 26
+wait .17
+capture trails.png
+down Right
+wait .17
+expect plane_wing_left > .055
+expect plane_wing_right < .05
+capture rolling.png
+up Right
+# Let the ailerons and elevator return to centre before the hands-off run.
+wait 1
+expect plane_vortices == 0
+expect plane_vapour > 0
+wait .9
+expect plane_vapour == 0
+
+# Uneven updraughts disturb a level flight even with the controls centred.
+set sky overcast
+set plane_at -700,-600,1800,0,43
+camera 0 6 13
+wait 1
+until plane_gust > .25 2
+expect plane_bank > -4
+expect plane_bank < 4
+expect plane_vapour > 0
+capture cloud.png
+set freeze 1
+mark plane_gust
+mark plane_wing_left
+mark plane_vapour
+wait .25
+expect d_plane_gust == 0
+expect d_plane_wing_left == 0
+expect d_plane_vapour == 0
+set freeze 0
+tap V
+wait .5
+expect plane_cockpit == 1
+until plane_gust > .25 2
+capture cockpit.png
+tap C
+set plane_at -700,-600,2600,0,39
+wait 1
+expect plane_gust == 0
+expect plane_vortices == 0
+expect plane_vapour == 0
+capture above.png
+
+# Cold, clear air alone leaves no trail behind a lightly loaded aircraft.
+set sky clear
+set plane_at -700,-600,9600,0,39
+camera 122 14 22
+wait 1.8
+expect plane_gust == 0
+expect plane_vapour == 0
+capture clear.png
+down Down
+wait .6
+up Down
+expect plane_vapour > 0
+tap R
+wait .4
+expect plane_vapour == 0
+expect plane_wing_left == 0
+quit

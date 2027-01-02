@@ -43,6 +43,38 @@ void advance(CayFlight& f, float dt, float seconds) {
     const int steps = int(std::round(seconds / dt));
     for (int i = 0; i < steps; ++i) tick(f, dt);
 }
+void flex(float dt) {
+    demo::CayWings wings;
+    const auto hold = [&](float load) {
+        for (int i = 0; i < int(std::round(1.f / dt)); ++i) wings.step(dt, load, 0);
+    };
+    hold(1);
+    check(wings.tip.x > .03f && wings.tip.x < .04f && wings.tip.x == wings.tip.y, "asymmetric cruise bend");
+    const float cruise = wings.tip.x;
+    wings.step(dt, 3, 0);
+    check(wings.tip.x > cruise && wings.tip.x < cruise + .003f && wings.rate.x > 0, "bend without inertia");
+    hold(3);
+    check(wings.tip.x > 2 * cruise && wings.tip.x < .09f, "missing pull-up bend");
+    for (float side : {1.f, -1.f}) {
+        const auto rise = [&](float x) {
+            return (wings.transform(side * x) * glm::vec4(side * x, 2.416f, 0, 1)).y - 2.416f;
+        };
+        check(rise(2.95f) == 0 && rise(3) == 0, "moved the lift strut or flap");
+        check(std::abs(rise(4.215f) - .25f * wings.tip.x) < .0001f &&
+                  std::abs(rise(5.43f) - wings.tip.x) < .0001f, "wrong bending curve");
+    }
+    hold(-1);
+    check(std::abs(cruise + wings.tip.x) < .0001f, "negative load did not reverse the bend");
+    hold(0);
+    check(glm::length(wings.tip) < .0001f && glm::length(wings.rate) < .0002f, "oscillation did not settle");
+
+    auto f = airborne(52, 1);
+    f.input.roll = 1;
+    advance(f, dt, .15f);
+    check(f.wings.tip.x > f.wings.tip.y + .02f, "right roll did not load the left wing");
+    f.stop(0);
+    check(f.wings.tip == glm::vec2(0) && f.wings.rate == glm::vec2(0), "grounded with bent wings");
+}
 void ignition(float dt) {
     CayFlight f;
     check(f.ignition && !f.cranking() && f.rpm == 740, "default aircraft must be running");
@@ -270,6 +302,7 @@ void propeller() {
 int main() {
     propeller();
     for (float dt : {1.f / 120, 1.f / 180, 1.f / 240}) {
+        flex(dt);
         ignition(dt);
         relight(dt);
         roll(dt, 1);

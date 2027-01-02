@@ -1,5 +1,7 @@
 #pragma once
 
+#include "CayWings.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -36,6 +38,8 @@ struct CayFlight {
     float startTime = 0, flareTime = 1, extraRpm = 0;
     float elapsed = 0, flap = 10, lift = 0, floatRudder = 1;
     float attack = 0, separation = 0, load = 0;
+    CayWings wings;
+    glm::vec2 gust{0}; // vertical air speed, port and starboard (m/s)
     int flapStep = 1;
     bool afloat = true, stall = false, grounded = false;
     struct Contact {
@@ -113,6 +117,9 @@ struct CayFlight {
     }
     void stop(float height) {
         contacts = {};
+        wings = {};
+        gust = {};
+        load = 0;
         grounded = true;
         afloat = stall = false;
         parkEngine();
@@ -143,14 +150,14 @@ struct CayFlight {
         contacts = {};
         if (altitude > surface + 6.f) return;
         const auto body = glm::mat3_cast(attitude);
-        const auto probe = [&](Contact& hit, glm::vec3 local) {
+        const auto probe = [&](Contact& hit, glm::vec3 local, float rising = 0.f) {
             const auto arm = local - glm::vec3(0, cg, 0);
             const auto offset = body * arm;
             const glm::vec2 at = pos + glm::vec2(offset.x, offset.z);
             const float depth = height(at) - (altitude + cg + offset.y);
             if (depth > hit.depth) {
                 const glm::vec3 omega{-pitchRate, -yawRate, rollRate};
-                const float down = -climb - (body * glm::cross(omega, arm)).y;
+                const float down = -climb - (body * glm::cross(omega, arm)).y - rising * body[1].y;
                 hit = {at, depth, std::max(0.f, down)};
             }
         };
@@ -159,7 +166,11 @@ struct CayFlight {
             probe(contacts[i], {side * 1.08f, -.21f, 0});
             probe(contacts[i], {side * 1.08f, -.164f, 1.59f});
             probe(contacts[i], {side * 1.08f, .123f, -1.91f});
-            if (!afloat) probe(contacts[i + 2], {side * 5.35f, 2.38f, 0});
+            if (!afloat) {
+                const glm::vec4 tip{side * 5.35f, 2.38f, 0, 1};
+                const float t = (5.35f - CayWings::root) / CayWings::reach;
+                probe(contacts[i + 2], glm::vec3(wings.transform(tip.x) * tip), t * t * wings.rate[i]);
+            }
         }
         if (afloat) return;
         // Only a submerged cabin or nose ends the run. A grazing tip or a single
@@ -190,7 +201,7 @@ struct CayFlight {
             const bool wing = i >= 2;
             const float lever = side * (wing ? 5.35f : 1.08f);
             const float immersion = glm::smoothstep(0.f, wing ? .22f : .35f, depth);
-            const float sink = std::max(0.f, -climb - lever * initialRoll * body[1].y);
+            const float sink = wing ? contacts[i].sink : std::max(0.f, -climb - lever * initialRoll * body[1].y);
             const float support = immersion * std::min(36.f, (wing ? 6.f : 10.f) + sink * 4.f);
             velocity.y += dt * support;
             rollRate += dt * lever * body[1].y * support / 5.5f;
@@ -210,8 +221,9 @@ struct CayFlight {
         step(dt, water, slope, crossSlope, [water](glm::vec2) { return water; });
     }
     template <class Height>
-    void step(float dt, float water, float slope, float crossSlope, const Height& height) {
+    void step(float dt, float water, float slope, float crossSlope, const Height& height, glm::vec2 draught = {}) {
         if (grounded || dt <= 0) return;
+        gust = afloat ? glm::vec2(0) : draught;
         elapsed += dt;
         const auto smooth = [dt](float& x, float goal, float rate) { x += (goal - x) * (1.f - std::exp(-rate * dt)); };
         stepEngine(dt);
@@ -241,11 +253,14 @@ struct CayFlight {
 
         // Resolve the relative wind in body space. Lift is perpendicular to velocity even in a dive or inverted.
         const auto axes = glm::mat3_cast(attitude);
-        const auto local = glm::transpose(axes) * velocity;
-        attack = speed > .25f ? std::atan2(-local.y, local.z) : 0.f;
-        const float slip = local.x / std::max(speed, 1.f);
+        const float up = .5f * (gust.x + gust.y);
+        const auto relative = velocity - glm::vec3(0, up, 0);
+        const float airspeed = up == 0 ? speed : glm::length(relative);
+        const auto local = glm::transpose(axes) * relative;
+        attack = airspeed > .25f ? std::atan2(-local.y, local.z) : 0.f;
+        const float slip = local.x / std::max(airspeed, 1.f);
         const float chordSpeed = std::hypot(local.y, local.z);
-        const glm::vec3 flow = velocity / std::max(speed, .01f);
+        const glm::vec3 flow = relative / std::max(airspeed, .01f);
         const glm::vec3 normal = glm::cross(flow, axes[0]);
         const float incidence = attack + .031f + .00055f * flap;
         const float critical = .268f - .0006f * flap;
@@ -256,11 +271,12 @@ struct CayFlight {
         const float attached = glm::clamp(.34f + 4.8f * attack + .016f * flap, -1.12f, 1.52f + .009f * flap);
         const float cl = glm::mix(attached, .56f * std::sin(2.f * incidence), separation);
         // Approximate dynamic pressure times area per unit mass for a light twin-float aircraft.
-        const float pressure = .0096f * speed * speed;
+        const float pressure = .0096f * airspeed * airspeed;
         lift = pressure * cl;
         const float drag = pressure * (.054f + .071f * cl * cl + .0013f * flap + .48f * slip * slip +
                                        separation * (.19f + 1.12f * std::sin(attack) * std::sin(attack)));
         load = lift * glm::dot(normal, axes[1]) / gravity;
+        float difference = 0;
         if (afloat) {
             // Displacement drag peaks before the step. At planing speed spray and wetted
             // area still dissipate energy until the wings unload the floats.
@@ -292,7 +308,16 @@ struct CayFlight {
             yawRate += dt * (.008f * tail * tail * (.102f * rudder - slip) - (.112f * tail + .25f) * yawRate);
             const float rollMoment =
                 aileron * (1.f - .79f * separation) + .66f * slip + separation * (.11f + 1.7f * slip);
-            rollRate += dt * (.0049f * chordSpeed * chordSpeed * rollMoment - (.122f * chordSpeed + .35f) * rollRate);
+            // Differential lift from the same lift slope as above. Estimate a 3 m
+            // arm and use the same roll inertia per kg as a wingtip on the water.
+            constexpr float lever = 3.f, inertia = 5.5f;
+            // A point sample overstates the difference averaged over two whole
+            // panels. Keep about a fifth of it for light buffeting.
+            const float shear = .22f * .5f * (gust.x - gust.y) * axes[1].y;
+            const float extra = pressure * 4.8f * (1.f - separation) * shear / std::max(chordSpeed, 1.f);
+            const float roll = .0049f * chordSpeed * chordSpeed * rollMoment - (.122f * chordSpeed + .35f) * rollRate;
+            difference = (roll * inertia / lever + extra) / gravity;
+            rollRate += dt * (roll + extra * lever / inertia);
             const glm::vec3 omega{-pitchRate, -yawRate, rollRate};
             attitude = glm::normalize(attitude + .5f * dt * (attitude * glm::quat(0.f, omega)));
             readAttitude();
@@ -303,6 +328,7 @@ struct CayFlight {
             climb = velocity.y;
             altitude += climb * dt;
         }
+        wings.step(dt, load, difference);
         pos += glm::vec2(velocity.x, velocity.z) * dt;
         waterContact(dt, surface, height);
     }

@@ -29,6 +29,7 @@
 #include "CayGlass.h"
 #include "CayInstruments.h"
 #include "CayRig.h"
+#include "CayVapour.h"
 #include "CoastGeometry.h"
 #include "CockpitWater.h"
 #include "GlassSurge.h"
@@ -69,6 +70,7 @@
 #include "FastbackModel.h"
 #include "Flamingo.h"
 #include "FleetBoat.h"
+#include "FlightCloud.h"
 #include "FleetLights.h"
 #include "Gloss.h"
 #include "GreatBay.h"
@@ -4053,6 +4055,9 @@ public:
         const auto along = f.forward();
         f.velocity = f.speed * glm::vec3(along.x, 0, along.y);
         f.rollRate = f.pitchRate = f.yawRate = 0;
+        f.wings = {};
+        f.gust = {};
+        m_vapour.clear(*m_scene);
         f.throttle = .72f;
         f.afloat = f.stall = f.grounded = false;
         m_dials.reset();
@@ -4266,6 +4271,7 @@ public:
         useVessel(Vessel::Cruiser);
         (void)m_scene->setParticles(m_froth, frothDesc());
         m_plane = {};
+        m_vapour.clear(*m_scene);
         m_dials.reset();
         m_plane.pos = {16, -16};
         m_cockpit = false;
@@ -8001,6 +8007,16 @@ public:
             return double((m_plane.contacts[2].depth > 0) + (m_plane.contacts[3].depth > 0));
         if (name == "plane_stall") return double(m_plane.stall);
         if (name == "plane_load") return m_plane.load;
+        if (name == "plane_wing_left") return m_plane.wings.tip.x;
+        if (name == "plane_wing_right") return m_plane.wings.tip.y;
+        if (name == "plane_gust") return glm::length(m_plane.gust);
+        if (name == "plane_vortices") return m_vapour.streams[0].emitting + m_vapour.streams[1].emitting;
+        if (name == "plane_vapour") {
+            double count = 0;
+            for (const auto& s : m_vapour.streams)
+                if (s.id) count += m_scene->trail(s.id)->points();
+            return count;
+        }
         if (name == "plane_inverted") return double(glm::mat3_cast(m_plane.attitude)[1].y < 0);
         if (name == "plane_grounded") return double(m_plane.grounded);
         if (name == "plane_bank") return glm::degrees(m_plane.bank);
@@ -9145,6 +9161,7 @@ public:
         m_stand.reset();
         m_scans.reset();
         m_manager.reset();
+        m_vapour = {};
         m_scene.reset();
     }
 
@@ -12072,6 +12089,7 @@ private:
         addAircraft();
     }
     void addAircraft() {
+        m_vapour.clear(*m_scene);
         // Saltwind exports the same rig at each distance. Warm the smaller
         // meshes once so an orbit never queues another decode or upload.
         static constexpr std::array paths{"aircraft/Cay172Flight.qmodel", "aircraft/Cay172Flight-lod1.qmodel",
@@ -12112,6 +12130,7 @@ private:
         return {};
     }
     void leaveFlight() {
+        m_vapour.clear(*m_scene);
         m_scene->setVisible(m_propellerExposure, false);
         for (auto id : m_aircraft)
             if (id) m_scans->removeModel(id);
@@ -12128,6 +12147,7 @@ private:
         camera.up = {0, 1, 0};
     }
     void resetStrategyPlane() {
+        m_vapour.clear(*m_scene);
         const auto position = strategy::refloatPlane(m_plane.pos, archipelago());
         m_plane = {};
         m_dials.reset();
@@ -12167,21 +12187,25 @@ private:
                                                .size = {.018f, beacon > 0 ? .042f : .01f},
                                                .tangent = axes[1]});
         for (int i = 0; i < 2; ++i) {
+            const glm::vec4 lens{i ? -5.43f : 5.43f, 2.416f, .034f, 1};
+            const auto tip = pose * m_plane.wings.transform(lens.x);
             m_scene->setLight(m_aircraftLights[i + 1], {.type = LightType::Tube,
                                                        .color = {.81f, .92f, 1.f},
                                                        .intensity = flash ? 135.f : 0.f,
-                                                       .position = at({i ? -5.43f : 5.43f, 2.416f, .034f}),
+                                                       .position = glm::vec3(tip * lens),
                                                        .range = 1.8f,
                                                        .castsShadows = false,
                                                        .size = {.03f, flash ? .033f : .006f},
-                                                       .tangent = axes[0]});
+                                                       .tangent = glm::vec3(tip[0])});
         }
         // One beam for the paired landing and taxi reflectors on the left wing.
+        const glm::vec4 lamp{4.124f, 2.425f, .59f, 1};
+        const auto wing = pose * m_plane.wings.transform(lamp.x);
         m_scene->setLight(m_aircraftLights[3], {.type = LightType::Spot,
                                                .color = {1.f, .83f, .57f},
                                                .intensity = m_lampsOn ? 460.f : 0.f,
-                                               .position = at({4.124f, 2.425f, .59f}),
-                                               .direction = glm::normalize(axes[2] - .095f * axes[1]),
+                                               .position = glm::vec3(wing * lamp),
+                                               .direction = glm::normalize(glm::vec3(wing[2] - .095f * wing[1])),
                                                .range = 55.f,
                                                .innerAngle = .105f,
                                                .outerAngle = .28f,
@@ -12274,10 +12298,13 @@ private:
             const CayFlight before = f;
             const int steps = std::max(1, int(std::ceil(dt * 120.f)));
             const float slope = std::atan((bow - stern) / 2.7f), crossSlope = std::atan((left - right) / 2.16f);
+            const float cloud = f.afloat || f.grounded ? 0.f
+                : flightCloud(m_weather, f.centre(m_desc.level), marineSky(), stormSky());
             for (int i = 0; i < steps; ++i) {
                 if (m_strategy && !m_strategy->flying())
                     m_strategy->air.steer(f, &m_strategy->pilots[int(Vessel::Cruiser)].soundings());
-                f.step(dt / steps, surface, slope, crossSlope, [this](glm::vec2 p) { return waterAt(p); });
+                const auto gust = cloudGust(m_weather, f.centre(m_desc.level), glm::mat3_cast(f.attitude)[0], cloud);
+                f.step(dt / steps, surface, slope, crossSlope, [this](glm::vec2 p) { return waterAt(p); }, gust);
                 for (std::size_t j = 0; j < hits.size(); ++j) {
                     // The deepest point can come after the floats have arrested the descent.
                     const float sink = std::max(hits[j].sink, f.contacts[j].sink);
@@ -12288,6 +12315,9 @@ private:
             const float floor = bottomAt(f.pos) - m_desc.level;
             if (floor > -.03f && f.altitude < floor + .24f) f.stop(floor + .24f);
             strikeBay(f, before, std::max(floor + .24f, surface), dt);
+            // Estimate humidity from the local rain below the cloud and mist inside it.
+            const float damp = f.afloat || f.grounded ? 0.f : std::max(cloud, std::min(1.f, 2.f * aircraftRain()));
+            m_vapour.step(*m_scene, f, f.pose(m_desc.level), damp, dt);
         }
         m_soundContacts = hits;
         const auto station = m_strategy ? m_boat.position
@@ -12681,6 +12711,7 @@ private:
     }
 
     void parkAircraft() {
+        m_vapour.clear(*m_scene);
         const auto& berth = mooringOf(7);
         m_plane = {};
         m_dials.reset();
@@ -16016,6 +16047,7 @@ private:
     DeckCamera m_deckCamera;
     DeckLook m_deckLook;
     CayFlight m_plane;
+    CayVapour m_vapour;
     CayRig m_rig;
     CayDials m_dials;
     InstanceId m_propellerExposure{};

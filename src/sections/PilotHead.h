@@ -49,8 +49,8 @@ struct PilotHead {
         const auto turned = sine > 1e-7f ? axis * (2.f * std::atan2(sine, turn.w) / (sine * dt)) : glm::vec3(0);
         auto moved = f.velocity;
         if (f.afloat) moved.y = (f.altitude - altitude) / dt;
-        // Rough air. The flight model has none, so only the head feels it. An estimate: half of what a gust adds to the
-        // wind blows up or down, less of it near the water, and the wings follow it with the time constant of 65 kg/m2.
+        // Cloud gusts already arrive through velocity and attitude. Keep the smaller
+        // head motion estimated from changes in the ambient horizontal wind.
         breeze += (gusty - breeze) * (1.f - std::exp(-dt / 2.f));
         const float draught = f.afloat || f.grounded ? 0.f
                                                      : glm::clamp(.5f * (gusty - breeze), -4.f, 4.f) *

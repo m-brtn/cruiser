@@ -238,7 +238,7 @@ surface.
 Cay 172 has a complete cabin with two skylights and a wraparound window above the lined baggage bay.
 The livery, wing skins, instrument panel, trim and seat leather each have a 4096 × 2048
 base colour map at LOD 0. The [four aircraft exports](assets_src/aircraft/CREDITS.md) share the same
-48 joints for flight, water steering, the controls and every pointer on the panel.
+57 joints for wing flex, flight, water steering, the controls and every pointer on the panel.
 The cockpit always uses LOD 0. External views use the
 half-height of the camera view at the aircraft, with transitions near
 5.5, 18 and 48 m and 10% hysteresis. The game warms all four levels on
@@ -2784,6 +2784,17 @@ then ease the nose up or let the wing lift the aircraft clear at full power.
 Gain height before retracting the flaps with **Z**. Watch the climb rate as
 the wing unloads. Use **S** to reduce power for a water landing.
 
+In chase view, watch the tips as you pull up with **Down**. The outer wings
+bend under load, then spring back as you ease off. Rolling puts more load
+on one side. A firm pull can leave two thin white trails even in clear air.
+In damp air they form more readily and last a little longer. The game
+estimates humidity from rain and cloud. Only the wingtips leave trails.
+
+Flying into a cloud changes the lift on each wing and rocks the aircraft
+gently. The ride smooths out between clouds and above their tops. The
+[flight check](scenarios/isles_cay_wings.txt) covers Free cruise, and
+Strategy's Fly view uses the same flight model.
+
 In the cockpit every instrument works. The scales follow the
 [172N handbook](https://ascensionflighttraining.com/wp-content/uploads/2025/09/Cessna-172N-1977-POH-1.pdf#page=112).
 Both wheels turn with the ailerons and slide through their bearings as the
@@ -2836,8 +2847,8 @@ Lamps in the instruments and behind the legends come up at dusk.
 Cay 172 has the two onboard views of the boats. The first is through the pilot's eyes, close enough to read both
 rows of instruments with the horizon above the glare shield in level flight. The [camera springs](src/sections/DeckCamera.h)
 allow a belted pilot a little movement during the takeoff run, in turns and over waves. You can still look freely over
-either shoulder. The flight model has no rough air. What a gust does to the
-head is an estimate from the wind ([PilotHead.h](src/sections/PilotHead.h)) and does not move the plane. The second view
+either shoulder. [PilotHead.h](src/sections/PilotHead.h) follows the aircraft's
+response to turbulence and adds a small sway from changes in the ambient wind. The second view
 stands between the front seats and stays steady in the cabin.
 Hold the left mouse button and drag, use the right stick or slide a finger
 across the open view to look over either shoulder. The pilot leans towards

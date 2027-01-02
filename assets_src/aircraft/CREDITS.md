@@ -1,7 +1,7 @@
 # Cay 172
 
 Original mesh, livery, instrument graphics and preview scene created for
-Cruiser. Photographs, a pilot's handbook and float installation drawings
+Cruiser: Saltbay. Photographs, a pilot's handbook and float installation drawings
 were references. No third-party model or photograph is embedded. The design
 is a visual approximation with straight floats, its own radios, names and
 badges and a custom N72CQ marking. The wings span 10.82 m (10.894 m across
@@ -34,19 +34,24 @@ vertex colour for blade paint and half-angle, and UV for direction
 relative to the swept blade. Keep it at the origin for the joint of the propeller.
 
 After publication refresh all four levels, the shutter and the livery sheet
-from the Cruiser root:
+from the game repository root.
 
 ```sh
 cp ../saltmarsh/Detail/Aircraft/Cay172/Cay172*.glb assets_src/aircraft/
 cp ../saltmarsh/Detail/Surfaces/Cay172-Livery.png assets_src/aircraft/
 python3 tools/assets/rig_cay.py
+python3 -B tools/assets/cay_glass.py
 ```
 
-`rig_cay.py` binds every moving part to a joint at its pivot: control
-surfaces, propeller, water rudders with their lines, wheels, pedals, levers,
-key, gyros and sixteen pointers. All four levels take the same 48 joints.
+`rig_cay.py` binds the control surfaces, propeller, water rudders with their
+lines, wheels, pedals, levers, key, gyros and sixteen pointers to joints at
+their pivots. All four levels take the same 57 joints.
+Nine carry the spanwise bend. Outboard of the struts and flaps, from 3 m
+off the centreline to the strobe at 5.43 m, three weights per vertex bend
+the skin, tips, lamps and fittings. The same weights bend each aileron
+after it turns on its hinge. The Saltwind meshes and their topology stay intact.
 The two far levels have no geometry at the 29 joints of the panel and the
-floor. `CayRig` repeats the order and checks the names, `CayDials` holds the
+floor. `CayRig` repeats the order and checks the names. `CayDials` holds the
 scales of the instruments.
 
 The catalog export excludes preview cameras, lights and sea. Keep the
