@@ -41,6 +41,19 @@ ShipPlan plan() {
     const auto polished = ShipPlan::parse("relief 0.25 Test / Plating\n" + text);
     check(polished && polished->relief.size() == ships->relief.size() + 1 && polished->relief.at("Test / Plating") == .25f, "a finish has the relief of its maker");
     check(!ShipPlan::parse("relief 0 Test / Plating\n" + text), "a relief of nothing is a fault");
+    // A cabin field moves with the hull. A repeated chair, moving joint or unrelated lamp circuit
+    // cannot identify the one fixed frame in which the artist baked the light.
+    const std::string watch = "daylight bridge ship-liner-watch";
+    auto where = text.find(watch);
+    if (where != std::string::npos) {
+        for (const auto* invalid : {"daylight bridge", "daylight deck ship-liner-watch", "daylight bridge absent",
+                                    "daylight bridge ship-liner-dining", "daylight bridge ship-liner-skylight-1",
+                                    "daylight saloon ship-liner-pantry", "daylight", "sky"}) {
+            auto broken = text;
+            broken.replace(where, watch.size(), invalid);
+            check(!ShipPlan::parse(broken), std::string("reject a misplaced room field with ") + invalid);
+        }
+    }
     std::set<std::string> names;
     for (const auto& ship : ships->ships) {
         const auto& hull = ships->hullOf(ship);
@@ -57,8 +70,17 @@ ShipPlan plan() {
             check(!demo::shiplamps::marks(lamp.circuit) || lamp.arc > 0, ship.id + ": a running light has a sector", lamp.arc);
         if (hull.kind == "liner") {
             using namespace demo::shiplamps;
-            check(hull.room && hull.room->daylight && !hull.room->twin && hull.room->low.x < 0 && hull.room->high.x > 0,
-                  ship.id + ": one open lounge shares the sky through all her windows");
+            check(hull.rooms.size() == 3, ship.id + ": the lounge, watch floor and pantry have independent light fields");
+            std::set<std::string> maps;
+            for (const auto& r : hull.rooms) {
+                check(r.daylight && !r.twin && r.low.x < 0 && r.high.x > 0 && maps.insert(r.field).second, "distinct daylight on both sides of each room");
+                const bool onWatch = r.model == "ship-liner-watch";
+                check(r.circuit == (onWatch ? Bridge : Saloon), "room follows its own switch");
+                int n = 0;
+                for (const auto& l : hull.lamps)
+                    if (l.circuit == r.circuit && l.throws() && glm::all(glm::greaterThanEqual(l.at, r.low)) && glm::all(glm::lessThanEqual(l.at, r.high))) ++n;
+                check(n == (r.model.empty() ? 77 : 5), "the room has only its own lamps", n);
+            }
             int tables = 0, beds = 0, slings = 0, towels = 0;
             for (const auto& fixture : hull.parts) {
                 const auto n = int(fixture.places.size());

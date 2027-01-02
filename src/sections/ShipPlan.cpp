@@ -185,13 +185,25 @@ quench::Result<ShipPlan> ShipPlan::parse(std::string_view text) {
         } else if (kind == "horn") {
             if (auto& o = h.horns.emplace_back(); !(line >> o.mouth >> o.axis >> o.radius >> o.hz >> o.profile)) return wrong("not a horn");
         } else if (kind == "room") {
-            auto& r = h.room.emplace();
+            Room r;
             if (!(line >> r.field >> r.twin >> r.low >> r.high) || glm::any(glm::greaterThanEqual(r.low, r.high))) return wrong("not a room");
             if (line >> std::ws && !line.eof()) {
                 std::string source;
                 if (!(line >> source) || source != "daylight") return wrong("unknown room field");
                 r.daylight = true;
+                if (line >> std::ws && !line.eof()) {
+                    std::string circuit;
+                    if (!(line >> circuit >> r.model)) return wrong("missing room model or circuit");
+                    const auto on = shiplamps::circuit(circuit);
+                    if (on != Circuit::Saloon && on != Circuit::Bridge) return wrong("unknown room circuit");
+                    r.circuit = *on;
+                    const auto part = std::ranges::find(h.parts, r.model, &Part::model);
+                    if (part == h.parts.end() || part->places.size() != 1 || part->joint != -1 || part->places.front().pose() != glm::mat4(1))
+                        return wrong("room outside the frame of the hull");
+                }
             }
+            if (std::ranges::find(h.rooms, r.model, &Room::model) != h.rooms.end()) return wrong("two fields for one room");
+            h.rooms.push_back(std::move(r));
         } else if (kind == "lamp") {
             if (!lamp(line, h.joints, h.lamps.emplace_back())) return wrong("not a lamp");
         } else

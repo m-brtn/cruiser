@@ -14,7 +14,6 @@
 
 #include <array>
 #include <map>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -94,9 +93,11 @@ struct ShipPlan {
         bool glowOnly = false;  // a decorative lamp suspended clear of every deck
         bool throws() const { return aim != glm::vec3(0); }
     };
-    // A saloon that one sees into, and the map of the light that comes back from everything in it (tools/assets/traffic_irradiance.py).
+    // The light that comes back from the fittings and walls (tools/assets/traffic_irradiance.py).
+    // An empty model selects the common cabin finishes. A named part has its own field and switching circuit.
     struct Room {
-        std::string field;
+        std::string field, model;
+        Circuit circuit = Circuit::Saloon;
         bool twin;           // one on each side, this is the one to starboard
         bool daylight = false; // a second field for the light coming in through the windows
         glm::vec3 low, high;
@@ -113,7 +114,7 @@ struct ShipPlan {
         std::vector<Lead> leads;
         std::vector<Horn> horns;
         std::vector<Lamp> lamps;
-        std::optional<Room> room;
+        std::vector<Room> rooms;
     };
     struct Ship {
         std::string id, name;

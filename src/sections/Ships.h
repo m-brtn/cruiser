@@ -186,7 +186,7 @@ private:
     struct Family { // what sisters share beside the plan
         std::vector<Ship::Card> cards;
         std::vector<quench::render::MeshId> meshes;
-        quench::assets::AssetRef<quench::render::TextureAsset> field;
+        std::vector<quench::assets::AssetRef<quench::render::TextureAsset>> fields; // same order as Hull::rooms
     };
     ShipPlan m_plan;
     std::vector<Family> m_families; // by hull

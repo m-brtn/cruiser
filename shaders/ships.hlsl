@@ -67,9 +67,10 @@ static float4 roomMirror = 0.;
 
 #if !QUENCH_SURFACE_HIT
 // tools/assets/traffic_irradiance.py stores the light that comes back from both sides of each room, in the frame of the ship.
-// params[1]: the low corner of the room and 1 where she has the same room on her other side, params[2]: its high corner
+// params[1]: the low corner of the room and 1 where she has the same room on her other side, params[2]: its high corner and lamp circuit
 float4 saloonLight(QuenchSurfaceInput i, inout QuenchSurface cabin) {
-    const bool lit = shipBurns(i.custom.w, SHIP_SALOON), sky = quenchMaterial.params[0].z > .5;
+    const uint circuit = uint(quenchMaterial.params[2].w);
+    const bool lit = shipBurns(i.custom.w, circuit), sky = quenchMaterial.params[0].z > .5;
     if ((!lit && !sky) || !quenchHasTexture(3)) return 0.;
     const bool twin = quenchMaterial.params[1].w > .5, other = twin && i.local.x < 0.;
     float3 low = quenchMaterial.params[1].xyz, high = quenchMaterial.params[2].xyz;
@@ -104,7 +105,8 @@ float4 saloonLight(QuenchSurfaceInput i, inout QuenchSurface cabin) {
     // diffuse skylight and the return from the lit water belong in this term.
     const float3 down = quenchFrame.sunColor.rgb * (saturate(quenchFrame.sunDir.y) * quenchFrame.sunDir.w *
                                                (1. - quenchFrame.overcast.w) / QUENCH_PI);
-    const float3 night = sky ? lerp(16.8, 24., distant) * float3(1., .64, .35) :
+    const float3 night = circuit == SHIP_BRIDGE ? lerp(8., 14., distant) * float3(1., .83, .52) :
+                         sky ? lerp(16.8, 24., distant) * float3(1., .64, .35) :
                                lerp(5.2, 12., distant) * float3(1., .55, .22);
     const float3 lamp = lit ? night : quenchFrame.skyAmbient.rgb * float3(2.94, 2.32, 1.76) +
                                       down * float3(.95, .82, .72);
@@ -254,7 +256,7 @@ QuenchSurface shipSurface(QuenchSurfaceInput i) {
         s.emissive = glow * lit * hue * (side ? float3(.32, .32, .10) : float3(1., 1., 1.));
 #if !QUENCH_SURFACE_HIT
         // Keep the diffuse term recovered from the room field on unlit opal glass.
-        if (circuit == SHIP_SALOON && lit == 0. && quenchMaterial.params[0].z > .5)
+        if (circuit == uint(quenchMaterial.params[2].w) && lit == 0. && quenchMaterial.params[0].z > .5)
             roomMirror = saloonLight(i, s);
 #endif
     } else if (kind == 3.) {

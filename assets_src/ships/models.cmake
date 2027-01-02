@@ -137,6 +137,14 @@ set(ship_models
     ships/ship-liner-club-lod1.glb
     ships/ship-liner-club-lod2.glb
     ships/ship-liner-club-lod3.glb
+    ships/ship-liner-watch-lod0.glb
+    ships/ship-liner-watch-lod1.glb
+    ships/ship-liner-watch-lod2.glb
+    ships/ship-liner-watch-lod3.glb
+    ships/ship-liner-pantry-lod0.glb
+    ships/ship-liner-pantry-lod1.glb
+    ships/ship-liner-pantry-lod2.glb
+    ships/ship-liner-pantry-lod3.glb
     ships/ship-liner-dining-lod0.glb
     ships/ship-liner-dining-lod1.glb
     ships/ship-liner-dining-lod2.glb

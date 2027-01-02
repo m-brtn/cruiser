@@ -88,7 +88,7 @@ Result<void> Ships::load(Scene& scene, SceneAssets& assets, SurfaceId surface) {
     for (std::size_t h = 0; h < m_plan.hulls.size(); ++h) {
         const auto& hull = m_plan.hulls[h];
         for (const auto& part : hull.parts) m_hullOf[part.model] = h;
-        if (hull.room) m_families[h].field = assets.loadTexture(hull.room->field + ".ktx2");
+        for (const auto& room : hull.rooms) m_families[h].fields.push_back(assets.loadTexture(room.field + ".ktx2"));
         if (auto r = glare(scene, h); !r) return r;
     }
     for (std::size_t k = 0; k < kLights; ++k) m_lights.push_back({.id = scene.addLight({.intensity = 0.f})});
@@ -205,13 +205,23 @@ bool Ships::finish(std::string_view path, MaterialDesc& m, SurfaceId cloth) cons
 void Ships::dress(std::string_view path, MaterialDesc& m, SurfaceId cloth) const {
     const auto found = m_hullOf.find(path.substr(0, path.rfind("-lod")));
     const std::string_view name = m.name;
-    const auto* room = found != m_hullOf.end() && m_plan.hulls[found->second].room ? &*m_plan.hulls[found->second].room : nullptr;
+    const ShipPlan::Room* room = nullptr;
+    std::size_t field = 0;
+    if (found != m_hullOf.end()) {
+        const auto& rooms = m_plan.hulls[found->second].rooms;
+        auto at = std::ranges::find(rooms, found->first, &ShipPlan::Room::model);
+        if (at == rooms.end()) at = std::ranges::find(rooms, std::string_view{}, &ShipPlan::Room::model);
+        if (at != rooms.end()) {
+            room = &*at;
+            field = std::size_t(at - rooms.begin());
+        }
+    }
     auto lightRoom = [&] {
         m.waterLight = false;
-        m.textures[3] = m_families[found->second].field->texture();
+        m.textures[3] = m_families[found->second].fields[field]->texture();
         m.params[0].z = room->daylight;
         m.params[1] = glm::vec4(room->low, room->twin);
-        m.params[2] = glm::vec4(room->high, 0);
+        m.params[2] = glm::vec4(room->high, float(room->circuit));
     };
     if (name == "Ships / Lens") {
         m.surface = m_surface;
@@ -230,7 +240,7 @@ void Ships::dress(std::string_view path, MaterialDesc& m, SurfaceId cloth) const
         m.waterLight = false;
         return;
     }
-    if (name == "Liner / Instruments") { // backlit by day too, independently of the cabin lamps
+    if (name == "Liner / Instruments" || name == "Liner / Coffee Print") { // backlit by day too, independently of the cabin lamps
         m.waterLight = false;
         return;
     }
@@ -253,7 +263,9 @@ void Ships::dress(std::string_view path, MaterialDesc& m, SurfaceId cloth) const
     // Only opaque surfaces receive the light of the saloon. The glazing keeps its own reflection and transmission, also of the view out on
     // the far side.
     const bool enamel = name.ends_with("/ Enamel") && !room->twin; // the ceiling of a catamaran
-    if (enamel || name.starts_with("Liner / Saloon ") || name.ends_with("Dry cabin") || name.ends_with("Painted plate") || name.ends_with("Nonslip deck") || name.ends_with("Working decks")) {
+    const bool interior = !room->model.empty() && !name.ends_with("/ Glass") && !name.ends_with("/ Hopper") && !name.ends_with("/ Clear");
+    if (interior || enamel || name.starts_with("Liner / Saloon ") || name.ends_with("Dry cabin") || name.ends_with("Painted plate") ||
+        name.ends_with("Nonslip deck") || name.ends_with("Working decks")) {
         m.surface = m_surface;
         m.params[0] = {SaloonKind, enamel, 0, 0};
         lightRoom();
@@ -1063,7 +1075,11 @@ std::optional<double> Ships::value(std::string_view name) const {
     };
     if (name == "traffic_ferry_lod") return find("ro-ro-channel") ? find("ro-ro-channel")->lod() : -1;
     if (name == "traffic_cat_lod") return find("bay-sunreach") ? find("bay-sunreach")->lod() : -1;
-    if (name == "traffic_fields") return double(std::ranges::count_if(m_families, [](const Family& f) { return f.field && f.field.ready(); }));
+    if (name == "traffic_fields") {
+        int n = 0;
+        for (const auto& f : m_families) n += int(std::ranges::count_if(f.fields, [](const auto& field) { return field && field.ready(); }));
+        return n;
+    }
     if (name == "traffic_anchors") return burning(Circuit::AnchorWhite);
     if (name.starts_with("ships_")) {
         name.remove_prefix(6);

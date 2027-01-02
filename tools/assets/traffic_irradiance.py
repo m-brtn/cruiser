@@ -1,4 +1,4 @@
-"""Bake two diffuse bounces of the traffic ships' saloon lights.
+"""Bake two diffuse bounces of the traffic ships' saloon and bridge lights.
 
 From the game root, after import_ships.py, run
     uv run --python 3.12 --with embreex --with numpy --with pillow python -B tools/assets/traffic_irradiance.py
@@ -29,7 +29,7 @@ ASSETS = Path(__file__).resolve().parents[2] / "assets_src"
 
 
 def rooms():
-    """By field: banks, height and length of the room, metres in the frame of the ship, her saloon lamps and her models.
+    """Per ship, keep one scene and one or more rooms with their own bounds and lighting circuits.
 
     Two rooms either side of a solid core (Ro-Ro 67) keep to separate halves of the texture."""
     found, hull, ship = {}, None, None
@@ -37,25 +37,28 @@ def rooms():
     for line in (ASSETS / "ships/ships.txt").read_text().splitlines():
         kind, *row = line.split() or [""]
         if kind == "hull":
-            hull = hulls[row[0]] = {"room": None, "lamps": [], "parts": []}
+            hull = hulls[row[0]] = {"rooms": [], "lamps": {"saloon": [], "bridge": []}, "parts": []}
             ship = None
         elif kind == "room":
             low, high = [float(v) for v in row[2:5]], [float(v) for v in row[5:8]]
             banks = [(-high[0], -low[0]), (low[0], high[0])] if row[1] == "1" else [(low[0], high[0])]
-            hull["room"] = row[0], (banks, (low[1], high[1]), (low[2], high[2])), "daylight" in row[8:]
-        elif kind == "lamp" and row[0] == "saloon" and row[10] == "beam":
+            switch = row[9] if len(row) > 9 else "saloon"
+            bounds = banks, (low[1], high[1]), (low[2], high[2])
+            name = Path(row[0]).name.removeprefix("traffic-")
+            hull["rooms"].append((name, bounds, switch, "daylight" in row[8:]))
+        elif kind == "lamp" and row[0] in hull["lamps"] and row[10] == "beam":
             at, radius, beam = row[3:6], row[9], row[11:]
-            hull["lamps"].append([float(v) for v in [*at, *beam[:3], radius, *beam[3:]]])
+            hull["lamps"][row[0]].append([float(v) for v in [*at, *beam[:3], radius, *beam[3:]]])
         elif kind == "part":
             places = [float(v) for v in row[14:]]
             part = row[0], [places[k:k + 5] for k in range(0, len(places), 5)]
             (ship["parts"] if ship else hull["parts"]).append(part)
         elif kind == "ship":
             ship = {"parts": []}
-            room = hulls[row[1]]["room"]
-            if room and room[0].endswith("/traffic-" + row[0]):
-                found[row[0]] = room[1], hulls[row[1]]["lamps"], hulls[row[1]]["parts"], ship["parts"], room[2]
-    return {key: (room, lamps, hull + own, sky) for key, (room, lamps, hull, own, sky) in found.items()}
+            owner = hulls[row[1]]
+            if any(name == row[0] for name, *_ in owner["rooms"]):
+                found[row[0]] = owner, ship["parts"]
+    return {key: (h["rooms"], h["lamps"], h["parts"] + own) for key, (h, own) in found.items()}
 
 
 def probes(banks, height, length):
@@ -126,11 +129,13 @@ def ship(parts):
     return scene, np.concatenate(albedo), np.concatenate(enamel)
 
 
-def downlights(lamps):
+def downlights(lamps, switch):
+    # Match the beam power and range of Ships::light, including the dimmer bridge fittings.
+    power, reach = (.30, 3.2) if switch == "bridge" else (.78, 3.6)
     for row in lamps:
         lamp = np.asarray(row, dtype="f")
         outer = np.radians(.5 * lamp[8])
-        yield lamp[:3], lamp[3:6], .78 * lamp[7], np.cos(outer), np.cos(.55 * outer)
+        yield lamp[:3], lamp[3:6], power * lamp[7], np.cos(outer), np.cos(.55 * outer), reach
 
 
 def dot(a, b):
@@ -159,15 +164,15 @@ def surfaces(room, scene, albedo, enamel, origins, directions):
 
 def direct(scene, lamps, p, n):
     light = np.zeros(len(p), dtype="f")
-    for centre, aim, intensity, outer, inner in lamps:
+    for centre, aim, intensity, outer, inner, reach in lamps:
         # Match Ships::light and Quench's inverse-square, range and cone falloff.
-        ids = np.flatnonzero(abs(p[:, 2] - centre[2]) < 3.6)
+        ids = np.flatnonzero(abs(p[:, 2] - centre[2]) < reach)
         if not len(ids):
             continue
         d = centre - p[ids]
         d2 = np.maximum(dot(d, d), .0001)
         cosine = dot(n[ids], d)
-        keep = (d2 < 3.6 ** 2) & (cosine > 0)
+        keep = (d2 < reach ** 2) & (cosine > 0)
         ids, d, d2 = ids[keep], d[keep], d2[keep]
         distance = np.sqrt(d2)
         direction = d / distance[:, None]
@@ -179,7 +184,7 @@ def direct(scene, lamps, p, n):
         ray = direction[lit]
         start = p[ids[lit]] + ray * .001
         clear = scene.run(start, ray, query="DISTANCE") >= distance[lit] - .002
-        window = 1 - (d2 / 3.6 ** 2) ** 2
+        window = 1 - (d2 / reach ** 2) ** 2
         e = intensity * (cone * window) ** 2 * cosine[keep] / (d2 * distance)
         light[ids[lit]] += e[lit] * clear
     return light / np.pi
@@ -253,17 +258,18 @@ def filter_field(room, field):
     return field
 
 
-def bake(name, room, lamps, parts, sky, samples, check):
-    mesh = ship(parts)
+def bake(name, room, lamps, switch, mesh, sky, samples, check):
     # Restrict the field to fittings inside the room. A liner also has outside passageways
     # on this circuit. The festoon has no local beam.
     banks, (floor, ceiling), (fore, aft) = room
     lamps = list(downlights([l for l in lamps if floor <= l[1] <= ceiling and fore <= l[2] <= aft and
-                            any(x0 <= l[0] <= x1 for x0, x1 in banks)]))
+                            any(x0 <= l[0] <= x1 for x0, x1 in banks)], switch))
     if not lamps:
-        raise ValueError(f"No saloon lamps on {name}")
+        raise ValueError(f"No {switch} lamps on {name}")
     points = probes(*room)
     first = gather(room, mesh, points, samples, lambda p, n: direct(mesh[0], lamps, p, n))
+    if not np.all(np.isfinite(first)) or not np.any(first > 0):
+        raise ValueError(f"No reflected light from {switch} on {name}. Check the lamp positions against the diffusers.")
     second = gather(room, mesh, points, 128, lambda p, n: indirect(room, first, p, n))
     field = filter_field(room, first + second)
     blocks = [field[:, :3], field[:, 3:]]
@@ -293,10 +299,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--samples", type=int, default=512)
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("--ship", choices=rooms().keys(), help="Bake only this sister and her shared field.")
+    parser.add_argument("--ship", choices=rooms().keys(), help="Bake the rooms shared by this sister and her family.")
     args = parser.parse_args()
     if args.samples < 1:
         parser.error("--samples must be positive")
-    for name, (room, lamps, parts, sky) in rooms().items():
-        if args.ship is None or name == args.ship:
-            bake(name, room, lamps, parts, sky, args.samples, args.check)
+    for sister, (fields, lamps, parts) in rooms().items():
+        if args.ship is None or sister == args.ship:
+            mesh = ship(parts)
+            for name, room, switch, sky in fields:
+                bake(name, room, lamps[switch], switch, mesh, sky, args.samples, args.check)
+            del mesh

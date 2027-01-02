@@ -51,5 +51,7 @@ photographs are linked from the notes. None are used as model textures.
 
 [Saltwind furnishings](https://github.com/m-brtn/saltmarsh/tree/main/Library/packs/saltwind-furnishings)
 supplies the individual coffee machines, grinders, cups, trays and sink fittings. The two liners share
-the same chairs, tables, six sunbed positions and cloth as the loose collection. The exported hull
-contains its fixed pantry fittings. The game places the repeating deck furniture from the same pack.
+the same chairs, tables, six sunbed positions and cloth as the loose collection. Each pantry has a separate fixed part. Shared pressure scales and readouts
+are original Saltwind prints in Avenir Next Demi Bold. The brushed cases use the pilot boat's metal maps.
+The game places the repeating deck furniture from the same pack. The daylight and lamp fields for
+the lounge, watch floor and pantry come from the exported meshes and fixtures.

@@ -515,16 +515,15 @@ def from_tables(pack, catalog):
             light = lambda e, k: pack.index["fittings"][e["fittings"][k]]["lights"] if len(e.get("fittings", [])) > k else {}
             key, near, parts = "ship-" + slug(name), dict(levels=levels["near"]) if levels else {}, []
             room = data.get("room")
-            # Keep the more detailed fittings by the eye on independent ranges. The room also carries
-            # an irradiance field that the other pieces on the open decks do not use.
-            furniture = ([room] if room else []) + data.get("furniture", [])
-            for item in furniture:
+            # Enclosed rooms carry their own irradiance. Open deck fittings can be instanced.
+            separate = ([room] if room else []) + data.get("fields", []) + data.get("furniture", [])
+            for item in separate:
                 for member in item.get("members") or [item["member"]]:
                     both.remove(member)
             cuts = sections(pack, both) if length > 200 else {"": both}
             for word, members in cuts.items():
                 parts.append(dict(model=f"{key}-{word}" if word else key, members=members, lights={} if parts else light(sea, 0), **near))
-            for item in furniture:
+            for item in separate:
                 if "pieces" not in item:
                     parts.append(dict(model="ship-" + item["member"], members=[item["member"]], reach=item["reach"], levels=item["levels"]))
                     continue
@@ -569,6 +568,7 @@ def from_tables(pack, catalog):
             if room:
                 out[key]["room"] = ("traffic-" + room["sister"], False, *room["bounds"])
                 out[key]["daylight"] = room.get("daylight", False)
+                out[key]["fields"] = data.get("fields", [])
             if sea.get("far"):  # as good as level 2 of all her parts together, so it takes over where they would come to that
                 out[key]["far"] = dict(model=sea["far"], after=levels["near"][1], levels=levels["far"])
     return out
@@ -819,6 +819,14 @@ class Fleet:
                 field, twin, low, high = h["room"]
                 sky = " daylight" if h.get("daylight") else ""
                 out.append(f"room materials/marine/{field} {int(twin)} {numbers(low + high)}{sky}")
+                for r in h.get("fields", []):
+                    # Resolve the Saltwind member after sister ships have pooled their common parts.
+                    models = [p["model"] for p in parts if r["member"] in p.get("members", [])]
+                    if len(models) != 1 or r["circuit"] not in ("saloon", "bridge"):
+                        self.fault(f"{id_}: no unique model or unknown lamp for {r['member']}")
+                        continue
+                    lo, hi = r["bounds"]
+                    out.append(f"room materials/marine/{field}-{r['id']} 0 {numbers(lo + hi)} daylight {r['circuit']} {models[0]}")
             lamps = [self.lamp(l, place, p.get("joint", "-"), id_, p.get("when")) for p in parts if p["model"] in self.models
                      for place in self.places(p) for l in self.models[p["model"]].lamps()]
             lamps += [self.lamp(l, [0, 0, 0, 0, 0], l.get("joint", "-"), id_, l.get("when")) for l in h.get("lamps", [])]
