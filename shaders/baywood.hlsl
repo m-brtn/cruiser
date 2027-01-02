@@ -32,6 +32,8 @@ float bayModelEnd(float halfSide, float reach, uint turn, uint hue) {
 }
 
 #if defined(QUENCH_STAGE_VERTEX)
+static float3 crownFront = float3(0.0, 0.0, 0.0);
+
 // The picture's axes for something seen along d (toward the eye or the sun).
 void bayAxes(float3 d, out float3 right, out float3 up) {
     right = normalize(float3(d.z, 0.0, -d.x) + float3(1e-4, 0.0, 0.0));
@@ -90,11 +92,17 @@ void bayTurn(inout QuenchVertexIn v, InstanceData instance, bool caster) {
     p.y += dot(slope, p.xz);
     const float fall = max(0.0, -dot(slope, d.xz));
     p.y -= corner.y * min(1.2, 0.8 * fall * side / max(32.0 * v.tangent.x, 0.25 * side)) * side;
-    // A crown is as deep as it is wide. Each corner comes nearer along its own line of sight, so that the picture
-    // looks the same and a slope beside the trunk does not cut it.
+    // At grazing angles bring the picture forward so that the slope beside the trunk does not cut it.
+    // From the air the picture turns about its centre. Pulling it toward the eye also brings its depth
+    // forward, so reprojection moves the dark crown faster than the tree.
     const float3 sight = toEye - p;
     const float away = max(length(sight), 1e-3);
-    p += sight * (caster ? 0.0 : min(side * (0.42 + 0.22 * saturate(1.4 * d.y)), 0.3 * away) / away);
+    // Keep clearance at the foot of bushes and stones that lie on the ground.
+    const float overhead = smoothstep(0.18, 0.54, min(d.y, dot(d, v.normal))) * (1.0 - corner.y * v.tangent.y);
+    const float front = 0.42 + 0.22 * saturate(1.4 * d.y);
+    const float pull = caster ? 0.0 : min(side * lerp(front, 0.06, overhead), 0.3 * away);
+    crownFront = caster ? float3(0.0, 0.0, 0.0) : sight * ((min(side * front, 0.3 * away) - pull) / away);
+    p += sight * (pull / away);
     v.position += side > 0.0 && cover > (caster ? 0.5 : 0.0) ? p : float3(0.0, 0.0, 0.0);
     v.color.b = cover;
     v.normal = d;
@@ -324,4 +332,17 @@ QuenchSurface baywood(QuenchSurfaceInput i) {
 
 #define QUENCH_SURFACE baywood
 #define QUENCH_SURFACE_VERTEX(v, instance) bayTurn(v, instance, quenchDraw.info.z > 0.5)
+#if defined(QUENCH_ENTRY_surface_vs) && !BAY_SHADE
+#define surface_vs bayPictureVertex
+#endif
 #include "quench/SurfaceEntries.hlsli"
+#if defined(QUENCH_ENTRY_surface_vs) && !BAY_SHADE
+#undef surface_vs
+// The depth follows the tree. Light still falls on its outer leaves. Reading the shadow
+// map at the centre of the tree would put those leaves in the shade of their own crown.
+QuenchVaryings surface_vs(QuenchVertexIn v, uint instance : SV_InstanceID) {
+    QuenchVaryings o = bayPictureVertex(v, instance);
+    o.world += crownFront;
+    return o;
+}
+#endif
