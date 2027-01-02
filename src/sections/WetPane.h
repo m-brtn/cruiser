@@ -73,6 +73,7 @@ public:
         bool flies = false;        // an aircraft: the wind turns its streams round (run())
         float fastest = 1.6f;      // m/s: no drop runs faster
         float draws = 1.f;         // how much longer than on a boat the wet track behind a running drop shows
+        float thins = 0.f;         // 0 to 1: how far the wind of a flight spreads the drops into a film and takes it off
         // On bent glass both turn from place to place: by the metre across and up, how the part along x and the one
         // along y change.
         std::array<P, 2> pullTurns{}, windTurns{};
@@ -239,6 +240,9 @@ public:
     std::span<const Cell> cells() const { return m_cells; }
     std::span<const float, bins> carried() const { return m_carried; }
     float draws() const { return m_air.draws; }
+    float thins() const { return m_air.thins; }
+    // Where the air goes at a place of the glass, as of the last step.
+    P blows(P p) const { return m_air.at(p); }
     const Edge& edge() const { return m_edge; }
     int side() const { return m_side; }     // to which the blade pushes: 1 to starboard
     float sheet() const { return m_sheet; } // mm: a sea that has come over the bow, where it stands highest
@@ -618,7 +622,8 @@ private:
                 owed -= volume;
                 m_landed += volume;
                 P at;
-                if (where(at))
+                // In the wind of a flight most of a drop bursts on the glass and is gone with the air (an estimate).
+                if (where(at) && !(air.thins > 0.f && chance() < .85f * air.thins * air.thins))
                     put(at, volume, 1.5f);
                 else
                     m_drained += volume;
@@ -919,6 +924,8 @@ private:
             hold *= (still.feeds >= 0 ? .7f : 1.f) * (1.f + .6f * std::max(1.1f - still.r, 0.f));
             const float wet = m_cells[index(column(still.at.x), row(still.at.y))].wet;
             hold *= glm::mix(1.f, glm::mix(.85f, .62f, heavy), wet);
+            // Spread out it has a low edge that hardly holds. The smallest hide in the slow air at the glass (an estimate).
+            hold *= 1.f - .5f * air.thins * glm::smoothstep(.5f, 1.3f, still.r);
             if (!runs && !still.grown && strong2 < hold * hold) continue;
             move(i, force, std::sqrt(strong2), hold, gust);
         }
@@ -930,6 +937,7 @@ private:
         });
         if (m_turn % slow != 0) return;
         thin(dries);
+        const float blown = 1.f - std::exp(-tick * slow * air.thins / 5.f); // an estimate
         const float forget = std::exp(-tick * slow / 2.5f), clears = std::exp(-tick * slow / .55f);
         for (auto& c : m_cells) {
             c.wet *= forget;
@@ -937,6 +945,11 @@ private:
             const float loss = std::min(c.beads, slow * dries * .55f);
             c.beads -= loss;
             m_dried += loss;
+            if (air.thins > 0.f) {
+                const float off = c.beads * blown;
+                c.beads -= off;
+                m_drained += off;
+            }
         }
     }
     // The streams run on. push: N on a metre of a stream one millimetre wide to each side, in air of a metre a second.
@@ -1093,7 +1106,10 @@ private:
             const float sheds =
                 std::min(.5f * d.volume, draws ? .08f * d.r * ran * 1e3f : 2.f * d.r * .030f * ran * 1e3f);
             d.volume += takes - sheds;
-            d.shed += sheds;
+            // In the wind of a flight the film behind it is blown off before it draws together into beads.
+            const float off = .9f * m_air.thins * sheds;
+            m_drained += off;
+            d.shed += sheds - off;
             d.gap = draws ? std::min(d.gap, link) - ran : d.gap - ran;
             if (draws && d.gap <= 0) {
                 const int to = lay(d.at, d.way / std::max(glm::length(d.way), 1e-4f), d.shed, d.seed);

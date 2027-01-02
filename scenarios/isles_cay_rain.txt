@@ -1,6 +1,6 @@
 # Rain on the Cay 172: at the mooring, in flight below the clouds, through their base and in the sun above them. She has no
 # wipers. The slipstream takes the drops off, and what is left dries. Looks at the hull from half a wing away, at the wheel
-# ahead and through the side window.
+# ahead and through the side window. The faster she flies the flatter the drops lie and the fewer are left.
 section isles
 windows off
 set helm_hud 0
@@ -18,9 +18,17 @@ wait 4
 expect plane_cockpit == 1
 expect glass_drops > 2000
 capture mooring.png
-set plane_at -700,-600,300,350,55
+expect glass_spread < .1
+set plane_at -700,-600,300,350,27
+wait 2
+expect glass_spread < .6
+expect glass_drops > 4000
+capture slow.png
+set plane_at -700,-600,300,350,62
 wait 3
-expect glass_drops > 1000
+expect glass_spread > .7
+expect glass_drops > 50
+expect glass_drops < 4000
 capture flight.png
 gamepad attach
 wait .1

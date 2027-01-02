@@ -112,6 +112,9 @@ standing out of it. **Layer** shows the same clouds with less detail for about t
 website, and where a device cannot hold their shapes in memory, that level is a flat sheet, which costs next to nothing.
 
 On the great bay single [showers](#passing-showers) drift by in **Fair**, **Cloudy** and **Trade winds**.
+In steady **Rain** the cloud base comes down in patches. The [morning view from the pier](scenarios/isles_yard_rain.txt)
+shows soft folds overhead and finer wisps in the distance. Compare `deck.png` and `drift.png` a quarter second apart,
+then look up in both cloud modes. The [flight check](scenarios/isles_clouds.txt) crosses the base and climbs above it.
 
 With Quench's `WaterCurrent` API, **Esc → Debug → Current** sets speed (0–3 m/s), direction of flow
 (0° north, 90° east) and turbulence independently of the wind. The default is 0.5 m/s north
@@ -248,6 +251,8 @@ At 500 rpm and above, the Cay switches from solid blades to the
 The spinner remains opaque. The shader broadens two arcs with rpm and
 frame duration. At a half-turn per frame the profile loses all angular
 contrast to avoid a stationary silhouette. The minimum exposure is 1/48 s.
+The spinning blades let most of the view through. The scenery behind them keeps
+its own motion during temporal smoothing, including the trees below the nose in chase.
 The aircraft simulation and engine audio retain the actual shaft speed.
 
 The hulls, floats and skimming wingtips leave a foam
@@ -723,6 +728,11 @@ the first step and between 738 and 1,229 m at the last, and its picture comes in
 the FPS. The view follows the choice while the game is paused. The choice does not depend on the quality preset, and the
 row is only there where the island is. Scenarios use `set helm_trees 1` to `6`.
 
+From the air, a picture turns about the middle of its crown. Its depth stays close to that point so that temporal
+smoothing follows the tree across the screen. The outer leaves still receive the light. The foot of a low bush
+keeps enough clearance to show on a steep slope. [The flight check](scenarios/isles_wood_motion.txt) crosses
+the same clearing in both directions and holds the camera still between passes.
+
 Under the crowns the exposure rises by day as an eye gets used to the shade (`set shade_exposure 1` turns that off).
 
 The ground stops a boat and a plane. So do trees and rocks (`BayBodies`): trunks, the roots of mangroves and stones stop
@@ -1134,7 +1144,7 @@ describes and [PortNight.hlsli](shaders/PortNight.hlsli) reads. `import_port.py`
   short of white.
 - A place without such a file is lit by its `lamp` rows. With it the game leaves those rows out, and the bake stops if one of them has no `flood` row.
 
-Six more rows of the plan:
+Seven more rows of the plan:
 
 - `barrier <x0> <z0> <x1> <z1> <width> <lets> <reflects>` is a wall, a mole or a pier that the waves meet, as a line along its middle.
   [Sheltered water](#sheltered-water) says how to choose the numbers.
@@ -1143,6 +1153,8 @@ Six more rows of the plan:
   in). The lens, its glare and a `lamp` row within half a metre follow the rhythm. A part holds up to two flashing lenses. A lens without a row
   burns steadily, as the red aviation lights of the cranes do. Each mark of the bay needs a rhythm of its own, and none may flash once in 4 s like
   the buoys.
+- `screen <from> <to>` hides the light in the row before it over these degrees, seen from the light and counted from the X of the plan towards its Z. The green light of the yard's
+  harbour is dark over the main arm, or a stranger would steer between the two lights and onto the stones.
 - `plant <id> <x> <z> <angle> <scale> [<foot>]` sets a plant of [the map's own list](src/sections/BayWoods.h), after the clearings. It has the
   levels, the wind, the shadow and the contact body of the other plants. `foot` is the height over the water of the earth in a planter. Without it
   the plant stands on the ground. An id that the map does not know is logged and left out.
@@ -1243,6 +1255,11 @@ Run `ctest --preset release -R '^(bay_shelter|isles_lee|menu_lee)$'`. The [first
 entrance of the yard's harbour into the calm. The [second](scenarios/menu_lee.txt) starts in a storm from the menu with the lee in place. `build/release/bay_shelter_tests table` prints the height of the waves at twelve places in six seas, `winds` turns a fresh wind once
 round the compass, and `map lee.ppm 1 -2248 -2764 435` draws the shares around a point. In a scenario `set lee 0` takes the field away, `set lee_live 1` works
 it out beside the frames as in play, `set lee_paint 1` to `5` colours the water by it, and `lee` reads the share at the player's boat.
+
+In the lee of the yard the short chop can be all that shows. Quench varies the slopes that reflect the sky across
+the harbour without changing the waves under a boat. After `isles_lee` and `isles_wood_motion`, run
+`python3 -B tools/check_bay_detail.py build/release/checks` with Pillow. It measures how closely the ripples
+repeat every 5.41 m in a breeze and how much the dark edges of the trees shift with the direction of flight.
 
 #### Surf
 
@@ -2235,8 +2252,9 @@ the glass at rest, but for the edge of each flank. Under way the rain comes in b
 
 The Cay 172 has no wipers, as the real one. Her windscreen, the two windows to a side, the rear screen and the lights in the roof carry
 the water on [eight panes](src/sections/CayGlass.h). On the water it runs down, and the wing keeps the rain off the doors. As the engine runs up and she gathers
-speed, the streams break up and the drops run up the glass and out to the sides, with long tracks behind them. The faster she flies the finer are
-those that stay. On the side windows they run aft. Rain falls out of the base of the clouds: above it only their mist settles on the glass, and over the clouds
+speed, the streams break up and the drops run up the glass and out to the sides, with long tracks behind them. The faster she flies the more the wind spreads
+them over the glass into a film that hardly bends the view, and the fewer are left. They still stand as she lifts off, from some 100 knots on only faint traces
+remain. On the side windows they run aft. Rain falls out of the base of the clouds: above it only their mist settles on the glass, and over the clouds
 nothing does. Most of the water is off within ten seconds, some drops stay for a minute or more and dry in the end. Her paint, floats and struts wear the drops of
 [the shared system](#water-on-the-boats), her cabin stays dry.
 
@@ -2287,7 +2305,7 @@ These are simplifications and estimates:
 - The glass of the roof hatch of Squall 33 and of the sliding roof of Sport Cruiser has the sheet of [the shared system](#water-on-the-boats), which does not bend the view. The glass of the
   other boats keeps its standing drops.
 - On the Cay 172 the speed of the slipstream comes from the momentum of the propeller's disc. The share of the air that reaches the glass, the length
-  of the tracks, the wind at which a stream breaks up, the mist that settles in a cloud and how long the last drops stay are estimates.
+  of the tracks, the wind at which a stream breaks up, how far the speed spreads the drops and takes them off (`CayGlass::thins`), the mist that settles in a cloud and how long the last drops stay are estimates.
 - On a pane that is out of sight the time runs at a quarter, unless a sea is arriving or stands on it. The amount and the mixture of the drops stay
   the same, so nothing shows when the view turns there.
 - The audible range of the wipers is an estimate. Volume falls from 65 cm to silence at 7 m. The wettest blade sets

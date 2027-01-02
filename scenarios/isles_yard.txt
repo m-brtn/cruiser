@@ -8,7 +8,7 @@ set clouds off
 set time_of_day 10
 set wind_from 270
 set wind 9
-set boat_x -2162
+set boat_x -2090
 set boat_z -2744
 set boat_yaw 90
 set drone -2115,108,-2614,303,-23,41

@@ -7305,7 +7305,8 @@ public:
         if (name == "yard_can_moor") return berthAlongside().has_value();
         if (name == "yard_min_depth") {
             // Both sides of the piers and the turning pool, at metre spacing. Without moles the pool runs on into the bay. With
-            // them it ends before their stones, and the way in leads through the middle between the lights of the two heads.
+            // them it ends before their stones, and the way in leads through the middle between the lights of the two heads and
+            // round the outer one.
             float least = 1e6f;
             const auto sound = [&](glm::vec2 at) { least = std::min(least, m_desc.level - bottomAt(at)); };
             std::vector<glm::vec2> heads;
@@ -7319,9 +7320,25 @@ public:
                     sound(bay::Yard::quay + glm::vec2(v, u));
                 }
             if (moles) {
-                const glm::vec2 middle = .5f * (heads[0] + heads[1]), across = glm::normalize(heads[1] - heads[0]);
-                for (int s = -40; s <= 40; ++s)
-                    for (int t = -8; t <= 8; ++t) sound(middle + float(s) * glm::vec2(-across.y, across.x) + float(t) * across);
+                // From the pool to the middle of the mouth, then round the outer head until the bay lies open.
+                if (heads[0].x < heads[1].x) std::swap(heads[0], heads[1]);
+                const auto middle = .5f * (heads[0] + heads[1]), pool = bay::Yard::quay + glm::vec2(106, -5), gap = heads[1] - heads[0];
+                const auto leg = [&](glm::vec2 from, glm::vec2 to) {
+                    const auto way = to - from;
+                    const float length = glm::length(way);
+                    const auto across = glm::vec2(-way.y, way.x) / length;
+                    for (float s = 0; s <= length; ++s)
+                        for (int t = -8; t <= 8; ++t) sound(from + way * (s / length) + float(t) * across);
+                };
+                leg(pool, middle);
+                const float side = gap.x * (pool.y - heads[0].y) - gap.y * (pool.x - heads[0].x) > 0 ? -1.f : 1.f; // away from the pool
+                for (float turn = 0; turn < 160; turn += 5) {
+                    const auto at = [&](float degrees) {
+                        const float a = side * glm::radians(degrees), c = std::cos(a), s = std::sin(a);
+                        return heads[0] + .5f * glm::vec2(c * gap.x - s * gap.y, s * gap.x + c * gap.y);
+                    };
+                    leg(at(turn), at(turn + 5));
+                }
             }
             return least;
         }
@@ -7670,6 +7687,7 @@ public:
                        return !pane.there() || pane.water.bare();
                    });
         if (name == "glass_drops") return double(m_glass.pane[mainPane()].water.drops().size());
+        if (name == "glass_spread") return m_glass.pane[mainPane()].water.thins(); // how far the wind flattens the drops
         // mm on the pane before the driver, all of its water spread evenly.
         if (name == "glass_water") {
             const auto& water = m_glass.pane[mainPane()].water;
@@ -12087,7 +12105,9 @@ private:
         const auto& lod = mesh.lods.front();
         auto id = s.addMesh({vertices, std::span(mesh.indices).subspan(lod.firstIndex, lod.indexCount), "Cay shutter"});
         if (!id) return Error{id.error()};
-        const auto mat = s.addMaterial({.surface = c.cayProp, .blend = BlendMode::AlphaBlend,
+        // Most of the scene shows through the spinning blades. Give Quench their low mean opacity
+        // so the background keeps its own motion vectors. cayprop.hlsl computes the actual exposure.
+        const auto mat = s.addMaterial({.surface = c.cayProp, .baseColor = {1, 1, 1, .15f}, .blend = BlendMode::AlphaBlend,
                                         .doubleSided = true, .shadows = ShadowMode::None, .name = "Cay blades"});
         m_propellerExposure = s.addInstance({.mesh = *id, .material = mat, .visible = false, .castsShadows = false});
         return {};
@@ -14232,7 +14252,7 @@ private:
     }
 
     // Rain on the glass of the Cay 172. Like the real one she has no wipers: the slipstream takes the drops off, and the
-    // faster she flies the finer are those that stay (CayGlass.h).
+    // faster she flies the fewer and finer are those that stay, and the flatter they lie (CayGlass.h).
     void wetAircraft(float dt) {
         const auto& f = m_plane;
         const float rain = aircraftRain(), mist = aircraftMist();
@@ -14287,7 +14307,7 @@ private:
         const auto runs = [=, this](std::size_t i) {
             const auto& pane = m_panes.panes[i];
             WetPane::Air on{.spray = fog + thrown, .dries = dries, .flies = true, .fastest = 1.6f + .02f * fast,
-                            .draws = 1.f + 7.f * glm::smoothstep(14.f, 50.f, fast)};
+                            .draws = 1.f + 7.f * glm::smoothstep(14.f, 50.f, fast), .thins = CayGlass::thins(fast)};
             on.rain = falls * CayGlass::exposed(m_glassAir[i], i, pane, flow, pull);
             if (pane.still) on.still = *pane.still, on.half = pane.half;
             on.field = &m_glassAir[i];
@@ -16623,7 +16643,7 @@ bool clearDeparture(glm::vec2 at, int scene) {
     if (scene == 0) {
         for (const auto& ship : bay::Ships::roadstead)
             if (glm::distance(at, ship.at) < ship.swing + 18.f) return false;
-        return glm::distance(at, bay::Yard::quay) > 180.f;
+        return glm::distance(at, bay::Yard::quay) > 230.f; // outside the moles too
     }
     if (scene != 2) return true;
     const auto pier = WaterSection::kPierFoot;

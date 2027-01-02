@@ -272,8 +272,10 @@ that version. Only then add it to the catalog.
   readings of her panel (`CayDials::wet`, `CayWet.hlsli`), so a shader that reads `custom` of an `aircraft/` material goes through `cayKnots` and `cayMinutes`.
 - The maintainer's rules for rain in flight: it smears at speed, it ends as she comes out of the clouds, most drops slide off and a few stay for a good
   while before they dry. Streams from the mooring that stood in the wind of the flight looked like short sticks: they break up (`Air::flies`).
-  What belongs to the flight sits behind `flies`, `draws` and `fastest`, so the water of the boats stays the same to the last drop.
-  Look at her at the mooring, just after the start, at 100 knots, through the side window, in a cloud and above it. Run `cay_glass` and `isles_cay_rain`.
+  The faster she flies the more the drops spread over the glass, the fewer they are and the less one sees of them (`Air::thins`, `CayGlass::thins`): clear drops at
+  60 knots, faint traces from 100 on. Judge it in level flight, since she loses speed as soon as the nose comes up.
+  What belongs to the flight sits behind `flies`, `draws`, `thins` and `fastest`, so the water of the boats stays the same to the last drop.
+  Look at her at the mooring, just after the start, at 60, 80 and 100 knots, through the side window, in a cloud and above it. Run `cay_glass` and `isles_cay_rain`.
 - All boats share one drive with its speeds and its rest, so one set of wiper sounds serves them. Keep it so.
   Use one moving source at the middle of the blades (`WiperSound.h`). Follow `ScreenWipers::phase` and take the water from
   the wiped panes after their job finishes. Check both speeds, interval, parking, pause, a change of helm and distance

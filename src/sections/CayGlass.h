@@ -41,6 +41,9 @@ struct CayGlass {
         const float pulls = ends > 1.f ? std::max(1.f - way / ends, 0.f) : 0.f;
         return std::sqrt(way * way + still * still * pulls) - way;
     }
+    // How far the air spreads the drops on her glass into a film and takes it off, 0 to 1, at so many m/s. They still stand
+    // as she lifts off at some 50 knots, and little is left to see of them from 100 knots on (an estimate).
+    static float thins(float fast) { return glm::smoothstep(16.f, 64.f, fast); }
 
     // What acts on each place of a pane. Returns how many times its most exposed place gets the rain of level ground.
     // How the air follows the cabin is an estimate: it speeds up over the brow, and it leaves the rear screen in slow

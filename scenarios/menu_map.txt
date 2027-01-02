@@ -1,4 +1,5 @@
 wait .3
+wait .5
 click @scene
 wait .05
 expect menu_page == 2

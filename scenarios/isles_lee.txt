@@ -10,7 +10,7 @@ set time_of_day 15
 set sea fresh
 until assets_loading == 0 60
 set boat_x -1760
-set boat_z -2759
+set boat_z -2699
 set boat_yaw 105
 wait .5
 until bay_ready == 1 60
@@ -23,29 +23,32 @@ capture bay.png
 down W
 until boat_x < -2040 60
 expect lee > .2
-expect lee < .35
+expect lee < .4
 expect yard_depth > 15
 up W
 capture coming.png
 
-# Slow past the head of the main arm, then round it to starboard.
+# Slow round the head of the main arm, with the head to starboard, and north through the mouth.
 gamepad attach
 gamepad axis righttrigger .42
-until boat_x < -2156 60
+until boat_x < -2178 60
+expect boat_z > -2594
+expect boat_z < -2572
 expect lee > .15
-expect yard_depth > 10
+expect yard_depth > 4.5
 capture head.png
 gamepad axis leftx .7
-until boat_yaw < 30 20
+until boat_yaw < 8 25
 gamepad axis leftx 0
-expect boat_x < -2170
-expect boat_x > -2205
+expect boat_x < -2190
+expect boat_x > -2216
 expect yard_depth > 6
-expect lee < .2
 capture entrance.png
-until boat_z < -2690 30
+until boat_z < -2670 30
 expect boat_x < -2185
 expect boat_x > -2225
+expect yard_depth > 6
+expect lee < .06
 gamepad axis righttrigger 0
 wait 4
 # Some centimetres come through the moles. She hardly moves.
@@ -64,4 +67,18 @@ wait .5
 expect lee == 1
 wait 2.5
 capture without.png
+
+# In a breeze the short chop used to repeat every 5.4 m across the sheltered water.
+# Look along the pier and down at several patches, including consecutive frames.
+set lee 1
+set sea breeze
+set time_of_day 8.25
+set drone -2244,3,-2751,356,-4.5,46
+wait 3
+expect lee < .15
+capture pier_ripples.png
+set drone -2228,7,-2707,149,-29,41
+wait .5
+capture ripples.png
+capture ripples_next.png
 quit

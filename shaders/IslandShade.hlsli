@@ -5,7 +5,10 @@
 #if !QUENCH_SURFACE_HIT
 float coveragePattern(float2 pixel) {
 #if !defined(QUENCH_ENTRY_surface_shadow_fs)
-    pixel += 5.588238 * fmod(quenchFrame.options.y, 64.0) * quenchFrame.options.z;
+    // A passing crown can move in step with the diagonals of the pattern. Stagger them
+    // across the screen while keeping the same decision for both levels at each pixel.
+    const float phase = floor(64.0 * hash12(floor(pixel * 0.25)));
+    pixel += (5.588238 * fmod(quenchFrame.options.y, 64.0) + phase) * quenchFrame.options.z;
 #endif
     return ign(floor(pixel));
 }

@@ -21,8 +21,8 @@ tap B
 click @fleet_bowrider
 until fleet_transfer == 0 8
 expect fleet_route == 5
-# Out in the bay, across the wind, she comes round to it on a rode that is not drawn.
-set boat_x -2170
+# Out in the bay, off the breakwater of the yard and across the wind, she comes round to it on a rode that is not drawn.
+set boat_x -2090
 set boat_z -2790
 set boat_yaw 170
 wait .5
@@ -33,11 +33,11 @@ expect left_route == 5
 wait 12
 expect left_yaw > 80
 expect left_yaw < 130
-expect left_x > -2174
-expect left_x < -2160
+expect left_x > -2094
+expect left_x < -2080
 expect left_pull > 20
 # Another boat close by stops her, and she does not turn into it.
-set boat_x -2164
+set boat_x -2084
 set boat_z -2786
 set boat_yaw 100
 wait .3
@@ -54,8 +54,8 @@ expect fleet_route == 5
 expect left_route == -1
 expect boat_yaw > 70
 expect boat_yaw < 140
-expect boat_x > -2175
-expect boat_x < -2160
+expect boat_x > -2095
+expect boat_x < -2080
 # By the quay of the yard there is no room to swing, so she lies still.
 set boat_x -2236
 set boat_z -2690

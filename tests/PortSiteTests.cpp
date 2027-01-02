@@ -300,6 +300,7 @@ void rows() {
     refuses("ground pad 1 2 0 0 1");
     refuses("flash 0 5 0 4 .3 6 0 .5 1");    // ends with a pause
     refuses("flash 0 5 0 4 .3 2 0 .5 1 .6"); // longer than its period
+    refuses("screen 10 90");                 // hides no light
     refuses("quay 1 2 3");
     refuses("plant croton-1 0 0 0 40");   // as tall as a mast
     refuses("plant croton-1 0 0 0 1 2 3"); // one value too many
@@ -310,6 +311,12 @@ void rows() {
 void marks(std::span<const SitePlan> plans) {
     const bay::Rhythm two{6, 1, {.5f, 1, .5f}};
     check(two.at(5.3) > .99f && two.at(6.8) > .99f && two.at(6.1) == 0 && two.at(8.5) == 0 && two.at(11.3) > .99f, "two flashes in six seconds", two.at(5.3));
+    SitePlan::Flash hidden{.screen = {350, 90}};
+    const auto seen = [&](float bearing) { return hidden.seen(40.f * glm::vec2(std::cos(glm::radians(bearing)), std::sin(glm::radians(bearing)))); };
+    check(seen(0) == 0 && seen(355) == 0 && seen(80) == 0, "a screen hides its light", seen(0));
+    check(seen(95) == 1 && seen(200) == 1 && seen(345) == 1, "and nothing beside it", seen(95));
+    hidden.screen = {};
+    check(seen(0) == 1, "no screen, no dark side", seen(0));
     std::vector<SitePlan::Flash> flashes;
     for (const auto& plan : plans) flashes.insert(flashes.end(), plan.flashes.begin(), plan.flashes.end());
     for (std::size_t i = 0; i < flashes.size(); ++i) {

@@ -22,7 +22,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 090668b0e3ba020588e5a38538f690cf7bf34e59) # Quench 0.47.2 with lee, surf on rocks and room for the textures of ray hits
+    GIT_TAG c099d5c51a6ed9730ff820037532c07de894c2d3) # Quench 0.47.2 with marine rain, varied chop in a lee and distant surf
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen
@@ -1061,11 +1061,11 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
                  isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
                  isles_yard_works isles_yard_horizon isles_yard_chart isles_yard_hall isles_yard_fuel
                  isles_daybreak isles_yard_shadows isles_yard_apron isles_yard_bed isles_water_map isles_clouds isles_showers isles_cay_rain
-                 isles_gulls isles_gull_weather isles_left_at_anchor ${harbour_views})
+                 isles_yard_rain isles_wood_motion isles_gulls isles_gull_weather isles_left_at_anchor ${harbour_views})
         set(yard_window --frame-size 960x540)
         if(view STREQUAL isles_yard_touch)
             set(yard_window --mobile --window 844x390)
-        elseif(view STREQUAL isles_yard_horizon)
+        elseif(view STREQUAL isles_yard_horizon OR view STREQUAL isles_yard_rain OR view STREQUAL isles_wood_motion)
             set(yard_window --frame-size 1440x810)
         endif()
         add_test(NAME ${view} COMMAND cruiser --isles ${yard_window} --offscreen --no-settings --no-audio

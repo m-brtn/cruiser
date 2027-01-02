@@ -1,0 +1,27 @@
+# Approved morning view from the yard entrance at 1440 × 810. Keep the low wisps
+# toward the horizon and the soft folds in the middle clear of long streaks.
+section isles
+windows off
+set helm_hud 0
+set cruise yard
+set helm_graphics 32222101d
+set sea breeze
+set time_of_day 8.25
+set sky rain
+set drone -2228,3,-2707,145,18,55
+until assets_loading == 0 120
+until bay_ready == 1 60
+until frame >= 700 30
+expect cloud_cover > .9
+capture deck.png
+wait .25
+capture drift.png
+set drone -2228,3,-2707,274,35,60
+wait .6
+expect clouds_in_relief == 0
+capture up.png
+set helm_graphics 32212101d
+wait .6
+expect clouds_in_relief == 1
+capture relief.png
+quit

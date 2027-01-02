@@ -110,7 +110,7 @@ public:
             turn[std::size_t(i)] = p.folded ? (within ? 3 : 0) : within ? 1 : 2;
             const auto& open = within ? p.clear : p.corners;
             const auto& sheet = within ? p.open : p.whole;
-            b.sheet = V4(sheet.columns, sheet.rows, p.node + (within ? p.whole.nodes.size() : 0u), 0.f);
+            b.sheet = V4(sheet.columns, sheet.rows, p.node + (within ? p.whole.nodes.size() : 0u), p.water.thins());
             vertices[std::size_t(i)] = std::uint32_t(6 * (sheet.columns - 1) * (sheet.rows - 1));
             b.corners = {V4(open[0], open[1]), V4(open[2], open[3])};
             const float focal = .5f * float(c.height) *
@@ -220,10 +220,19 @@ private:
             const auto put = [&](P at, float radius, float tail, P way, float seed, float narrows) {
                 if (n < kDrops) to[n++] = {V4(at, radius, tail), V4(way, seed, narrows)};
             };
+            const float thins = water.thins();
             for (const auto& d : water.drops()) {
                 const float speed = glm::length(d.way), tail = water.draws() * std::min(.013f * d.r, .05f);
-                put(d.at, 1e-3f * d.r, std::min(d.tail, tail), speed > 1e-4f ? d.way / speed : P(0, -1),
-                    float(d.seed & 0xffffu) / 65536.f, 1.f);
+                P way = speed > 1e-4f ? d.way / speed : P(0, -1);
+                float wide = 1e-3f * d.r, far = std::min(d.tail, tail);
+                if (thins > 0.f) { // the wind smears it over the glass along its way, also one that stands (an estimate)
+                    const P wind = water.blows(d.at);
+                    const float blows = glm::length(wind);
+                    if (speed <= .02f && blows > 1.f) way = wind / blows;
+                    wide *= 1.f + .9f * thins;
+                    far = std::max(far, thins * std::min(.022f * d.r, .05f));
+                }
+                put(d.at, wide, far, way, float(d.seed & 0xffffu) / 65536.f, 1.f);
             }
             // A stream is drawn from link to link. Its edges follow the water that comes down it.
             const auto piece = [&](P from, P to, float wide, float wider, float high, float higher) {

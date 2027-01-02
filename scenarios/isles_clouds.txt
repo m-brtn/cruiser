@@ -112,4 +112,30 @@ set drone 300,4600,-2300,250,-8,60
 wait 1.5
 expect clouds_in_relief == 1
 capture layer_above_storm.png
+
+# Steady rain under a closed deck. Look for repeating light rims toward the horizon
+# and for the same folds copied overhead. Use both marches at the same eye.
+set sky rain
+set drone -2228,3,-2707,145,18,55
+wait .5
+until bay_ready == 1 60
+wait .6
+expect clouds_in_relief == 1
+expect cloud_cover > .9
+capture layer_sea_rain.png
+set helm_graphics 32222101d
+wait 1
+expect clouds_in_relief == 0
+expect above_weather == 0
+capture sea_rain.png
+set drone -2228,3,-2707,274,35,60
+wait .6
+capture rain_up.png
+set drone 300,1620,-2300,50,2,60
+wait .8
+capture base_rain.png
+set drone 300,2600,-2300,240,-18,60
+wait .8
+expect above_weather > .9
+capture above_rain.png
 quit
